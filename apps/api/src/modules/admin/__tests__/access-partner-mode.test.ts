@@ -173,7 +173,7 @@ describe('access in partner mode', () => {
     referrals = { c1: 'p1' };
     lookupTrader.mockImplementationOnce(async () => { verifs = [{ userId: 'c1', partnerId: 'p1', broker: 'elefin', status: 'VERIFIED' }]; return 'changed'; });
     const s = await svc.verifyElefin('c1', 'c1@test.com', { email: 'c1@test.com' });
-    expect(lookupTrader).toHaveBeenCalledWith('c1');
+    expect(lookupTrader).toHaveBeenCalledWith('c1', {}, { cooldownMs: 60_000 });
     expect(s.status).toBe('FULL_ACCESS');
   });
 

@@ -1,6 +1,7 @@
 // Platform access rules — manual grants, Elefin verification, activity checks.
 import { prisma, type UserAccess } from '@tradinjournal/db';
 import type {
+  AccessGateDto,
   AccessStatusDto,
   ActivityCheckResult,
   PlatformAccessStatusDto,
@@ -14,6 +15,7 @@ import { getMaintenanceMode } from './settings.service.js';
 import { findAccountsByUser } from '../accounts/accounts.repository.js';
 import { fetchTrades } from '../trades/trades.service.js';
 import { isElefinServer } from '../../lib/broker-policy.js';
+import { decideSoftGate } from './soft-gate.js';
 export { isElefinServer };
 
 const ACTIVITY_CACHE_MS = 15 * 60 * 1000;
@@ -135,9 +137,53 @@ async function syncElefinFromAccounts(row: UserAccess): Promise<UserAccess> {
  * they're let straight in like a manual grant. Turning the flag off restores the normal rules.
  */
 async function referralPass(userId: string): Promise<boolean> {
-  if (!env.ACCESS_REFERRAL_OPEN || !env.PARTNER_PROGRAM_ENABLED) return false;
+  if (!env.ACCESS_REFERRAL_OPEN || !env.PARTNER_PROGRAM_ENABLED || softGateOn()) return false;
   const ref = await prisma.referral.findUnique({ where: { userId }, select: { partner: { select: { status: true } } } });
   return ref?.partner.status === 'ACTIVE';
+}
+
+/** The soft gate runs in partner mode only (it needs partners and Elefin's answers). */
+const softGateOn = () => env.ACCESS_SOFT_GATE && evidenceMode() === 'partner';
+
+/**
+ * Soft gate facts for someone not (yet) confirmed: their active partner and Elefin's
+ * answer under it, or their free preview. The first visit without a partner starts the
+ * preview and asks Elefin (with the IB's key) straight away, in the background.
+ */
+async function softGate(row: UserAccess): Promise<{ pass: boolean; gate: AccessGateDto }> {
+  const userId = row.userId;
+  const ref = await prisma.referral.findUnique({
+    where: { userId },
+    select: { partnerId: true, code: true, partner: { select: { status: true, user: { select: { name: true } }, codes: { where: { isPrimary: true }, select: { code: true }, take: 1 } } } },
+  });
+  const partner = ref?.partner.status === 'ACTIVE'
+    ? { name: ref.partner.user.name.trim().split(/\s+/)[0] || ref.partner.user.name, code: ref.partner.codes[0]?.code ?? ref.code ?? null }
+    : null;
+  const verdict = partner && ref
+    ? await prisma.clientVerification.findFirst({
+      where: { userId, partnerId: ref.partnerId, broker: 'elefin', brokerAccountId: null, externalAccountId: null },
+      orderBy: { createdAt: 'asc' },
+      select: { status: true, signal: true, checkedAt: true },
+    })
+    : null;
+  const now = Date.now();
+  let previewStartedAt = row.previewStartedAt?.getTime() ?? null;
+  if (!partner && previewStartedAt == null) {
+    // Only the first request sets it (two tabs racing both read null).
+    await prisma.userAccess.updateMany({ where: { userId, previewStartedAt: null }, data: { previewStartedAt: new Date(now) } });
+    const fresh = await prisma.userAccess.findUnique({ where: { userId }, select: { previewStartedAt: true } });
+    previewStartedAt = fresh?.previewStartedAt?.getTime() ?? now;
+    void import('../partners/ib/elefin/verify.js').then(m => m.queueElefinLookup(userId)).catch(() => {});
+  }
+  return decideSoftGate({
+    now,
+    previewMinutes: env.ACCESS_PREVIEW_MINUTES,
+    previewStartedAt,
+    partner,
+    verdict: verdict ? { status: verdict.status, signal: verdict.signal } : null,
+    checkedAt: (partner ? verdict?.checkedAt : row.elefinCheckedAt)?.getTime() ?? null,
+    signupUrl: env.ACCESS_ELEFIN_SIGNUP_URL ?? null,
+  });
 }
 
 async function getActiveGrant(email: string) {
@@ -245,13 +291,24 @@ export async function getAccessStatus(userId: string, email: string): Promise<Ac
     }
   }
 
-  const status = resolvePlatformStatus({
-    isAdminUser: adminUser,
-    maintenance: maintenance.enabled,
-    hasGrant: grant,
-    elefinStatus: row.elefinStatus,
-    activityStatus,
-  });
+  // Soft gate: not confirmed yet, so in for now (preview, or waiting on Elefin) or locked
+  // behind the popup. Admins, grants and active partners never see it.
+  let gate: AccessGateDto | null = null;
+  let softPass = false;
+  if (softGateOn() && !adminUser && !grant && row.elefinStatus !== 'VERIFIED') {
+    if (partnerStatus === 'ACTIVE') softPass = true;
+    else ({ pass: softPass, gate } = await softGate(row));
+  }
+
+  const status = softPass && !maintenance.enabled
+    ? 'FULL_ACCESS'
+    : resolvePlatformStatus({
+      isAdminUser: adminUser,
+      maintenance: maintenance.enabled,
+      hasGrant: grant,
+      elefinStatus: row.elefinStatus,
+      activityStatus,
+    });
 
   return {
     status,
@@ -265,6 +322,7 @@ export async function getAccessStatus(userId: string, email: string): Promise<Ac
     partnerStatus,
     elefinCheck: elefinCheck(),
     maintenance: { enabled: maintenance.enabled, message: maintenance.message },
+    gate,
   };
 }
 
@@ -281,7 +339,8 @@ export async function verifyElefin(userId: string, email: string, input: VerifyE
   if (evidenceMode() === 'partner') {
     try {
       const { lookupTrader } = await import('../partners/ib/elefin/verify.js');
-      await lookupTrader(userId);
+      // Pressed "Check now": they may have just opened the account, so a short cooldown.
+      await lookupTrader(userId, {}, { cooldownMs: 60_000 });
     } catch (err) {
       logger.warn('[access] partner Elefin recheck failed', { userId, err });
     }

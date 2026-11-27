@@ -8,6 +8,7 @@
 // Never throws: failures are written on the connection and pause it after repeated 401/403.
 import { prisma, type Prisma } from '@tradinjournal/db';
 import type { ElefinSyncResultDto } from '@tradinjournal/contracts';
+import { env } from '@tradinjournal/config';
 import { logger } from '@tradinjournal/logger';
 import { decryptSecret } from '../../../../lib/secrets.js';
 import { getProgramSettings } from '../settings.js';
@@ -18,7 +19,7 @@ import { ElefinClient, ElefinError } from './client.js';
 import { readMe } from './probe.js';
 import { elefinClient } from './schema.js';
 import { elefinConfigOf, patchConfig, snapshotOf, toEntry, type ElefinConfig, type RosterEntry } from './store.js';
-import { applyFact, applyRoster, lookupCandidates, lookupEmail } from './verify.js';
+import { applyFact, applyHouseFact, applyRoster, houseCandidates, housePartner, lookupCandidates, lookupEmail } from './verify.js';
 
 type Actor = { id: string; email: string } | null;
 export interface SyncDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; now?: () => number }
@@ -124,6 +125,30 @@ export async function syncElefin(brokerId: string, opts: { actor?: Actor; force?
           if (err.kind === 'auth' || err.kind === 'forbidden' || err.kind === 'ip_blocked') throw err;
           if (err.kind === 'rate_limited') { rateLimited = true; break; }
           lookupFailed++; // one bad answer doesn't stop the rest; this trader is asked again next run
+        }
+      }
+    }
+
+    // 4b. The IB's key also answers for traders with no partner, and for clients of
+    // partners without a key (soft gate), within the same lookup budget.
+    const house = env.ACCESS_SOFT_GATE && !rateLimited ? await housePartner() : null;
+    if (house && house.id === b.partnerId) {
+      const extra = await houseCandidates(house.id, now, ELEFIN_LIMITS.lookupsPerRun - lookups);
+      for (const d of extra) {
+        if (lookups > 0) await client.sleep(ELEFIN_LIMITS.lookupGapMs);
+        lookups++;
+        try {
+          const fact = await lookupEmail(client, d.email);
+          const at = new Date(clock());
+          const ch = d.partner
+            ? await applyFact({ userId: d.userId, partnerId: d.partner.id, partnerName: d.partner.name, email: d.email }, fact, at)
+            : await applyHouseFact({ userId: d.userId, email: d.email }, fact, house, at);
+          if (ch === 'verified') verified++; else if (ch === 'unverified') unverified++;
+        } catch (err) {
+          if (!(err instanceof ElefinError)) throw err;
+          if (err.kind === 'auth' || err.kind === 'forbidden' || err.kind === 'ip_blocked') throw err;
+          if (err.kind === 'rate_limited') { rateLimited = true; break; }
+          lookupFailed++;
         }
       }
     }

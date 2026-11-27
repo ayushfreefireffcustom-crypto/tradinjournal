@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { accessApi, type AccessStatusDto } from '@/lib/access-api';
 
@@ -31,6 +31,26 @@ function writeCache(status: AccessStatusDto): void {
   memoryCache = { status, at: Date.now() };
 }
 
+/**
+ * When a free preview ends, on this device's clock: the server sends seconds left (no
+ * clock skew), counted from when that answer arrived.
+ */
+const deadlines = new WeakMap<AccessStatusDto, number>();
+export function gateDeadline(status: AccessStatusDto | null): number | null {
+  const left = status?.gate?.state === 'preview' ? status.gate.endsInSec : null;
+  if (!status || left == null) return null;
+  let d = deadlines.get(status);
+  if (d == null) {
+    d = (memoryCache?.status === status ? memoryCache.at : Date.now()) + left * 1000;
+    deadlines.set(status, d);
+  }
+  return d;
+}
+
+/** The soft gate's popup is locking the app (it handles the next step, not a redirect). */
+export const isGateLocked = (s: AccessStatusDto | null | undefined): boolean =>
+  s?.status === 'ELEFIN_REQUIRED' && s.gate?.state === 'blocked';
+
 function isSkipPath(pathname: string): boolean {
   // Journal › Notes (the old /notebook) stays open without the trading gate.
   if (pathname === '/journal' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('view') === 'notes') return true;
@@ -57,6 +77,7 @@ function redirectForStatus(
     return;
   }
   if (s.status === 'ELEFIN_REQUIRED') {
+    if (isGateLocked(s)) return; // the popup over the app takes it from here
     router.replace('/access/elefin');
     return;
   }
@@ -138,7 +159,38 @@ export function usePlatformAccess() {
     // Re-running on every nav was the root cause of the flash bug.
   }, [router, skip]);
 
-  return { status, loading, blocked };
+  /** Ask again now (after a check, a code, or when the preview runs out). */
+  const refresh = useCallback(async (): Promise<AccessStatusDto | null> => {
+    try {
+      const s = await accessApi.status();
+      writeCache(s);
+      setStatus(s);
+      if (!skip) redirectForStatus(s, router);
+      return s;
+    } catch {
+      return null;
+    }
+  }, [router, skip]);
+
+  /** Take a status the caller already has (e.g. from "check now"). */
+  const accept = useCallback((s: AccessStatusDto) => { writeCache(s); setStatus(s); }, []);
+
+  // Soft gate: lock exactly when the preview runs out; while waiting on Elefin (or locked),
+  // look again every minute and when the tab comes back, so a "no" locks and a "yes"
+  // unlocks without a reload.
+  const gateState = status?.gate?.state ?? null;
+  const deadline = gateDeadline(status);
+  useEffect(() => {
+    if (!gateState) return;
+    let t: ReturnType<typeof setTimeout> | ReturnType<typeof setInterval>;
+    if (gateState === 'preview' && deadline != null) t = setTimeout(() => void refresh(), Math.max(0, deadline - Date.now()) + 600);
+    else t = setInterval(() => void refresh(), 60_000);
+    const onVis = () => { if (document.visibilityState === 'visible') void refresh(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { clearTimeout(t as ReturnType<typeof setTimeout>); clearInterval(t as ReturnType<typeof setInterval>); document.removeEventListener('visibilitychange', onVis); };
+  }, [gateState, deadline, refresh]);
+
+  return { status, loading, blocked, refresh, accept };
 }
 
 /** Call before entering the terminal; throws with ACCESS_INACTIVE on failure. */

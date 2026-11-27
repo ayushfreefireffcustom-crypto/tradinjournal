@@ -18,6 +18,26 @@ export const platformAccessStatusSchema = z.enum([
 ]);
 export type PlatformAccessStatusDto = z.infer<typeof platformAccessStatusSchema>;
 
+/**
+ * Soft gate state:
+ *  preview  — no partner; in for `endsInSec` more seconds, then the popup locks the app;
+ *  checking — joined through a partner; in while Elefin hasn't said no;
+ *  blocked  — the popup locks the app (status is ELEFIN_REQUIRED).
+ */
+export const accessGateSchema = z.object({
+  state: z.enum(['preview', 'checking', 'blocked']),
+  /** Why it's blocked (or what blocks it once a preview ends). */
+  reason: z.enum(['not_registered', 'not_under_ib', 'on_hold']).nullable(),
+  endsInSec: z.number().int().nullable(),
+  previewMinutes: z.number().int(),
+  partner: z.object({ name: z.string(), code: z.string().nullable() }).nullable(),
+  /** The IB's Elefin signup link; null when not configured. */
+  signupUrl: z.string().nullable(),
+  /** When Elefin was last asked about this trader (ISO), if ever. */
+  checkedAt: z.string().nullable(),
+});
+export type AccessGateDto = z.infer<typeof accessGateSchema>;
+
 export const accessStatusDtoSchema = z.object({
   status: platformAccessStatusSchema,
   source: accessSourceSchema.nullable(),
@@ -38,8 +58,11 @@ export const accessStatusDtoSchema = z.object({
     enabled: z.boolean(),
     message: z.string().nullable(),
   }),
+  /** Soft gate (ACCESS_SOFT_GATE); null when it doesn't apply to this user. */
+  gate: accessGateSchema.nullable().optional(),
 });
 export type AccessStatusDto = z.infer<typeof accessStatusDtoSchema>;
+
 
 export const signOutEveryoneResultSchema = z.object({ signedOut: z.number().int() });
 export type SignOutEveryoneResultDto = z.infer<typeof signOutEveryoneResultSchema>;

@@ -754,6 +754,8 @@ export {
   adminEngagementDaySchema,
   adminUserDossierDtoSchema,
   activityCheckResultSchema,
+  accessGateSchema,
+  type AccessGateDto,
   type AccessSourceDto,
   type ElefinStatusDto,
   type ActivityStatusDto,

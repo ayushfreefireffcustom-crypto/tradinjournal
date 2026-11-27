@@ -385,6 +385,11 @@ describe('lookupTrader (signup, email confirmed, retry)', () => {
       const r = db.refs.find(x => x.userId === where.userId);
       return r ? { ...r, user: db.users.find(u => u.id === r.userId), partner: { id: 'p1', status: 'ACTIVE', user: { name: 'Riya Sharma' } } } : null;
     };
+    // …and the trader with findUnique (email, confirmed, are they a partner).
+    prisma.user!.findUnique = async ({ where }: { where: { id: string } }) => {
+      const u = db.users.find(x => x.id === where.id);
+      return u ? { ...u, partner: null } : null;
+    };
     await sync.syncElefin('pb1', { deps }); // sets up the book
     expect(await verify.lookupTrader('uT', deps)).toBe('skipped');
     db.users.find(u => u.id === 'uT')!.emailVerified = true;

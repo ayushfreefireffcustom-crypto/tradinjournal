@@ -250,6 +250,19 @@ const envSchema = z.object({
     .string()
     .default('false')
     .transform(v => v.toLowerCase() === 'true' || v === '1'),
+  // Soft gate (partner mode only). Everyone gets in first; the app then locks behind a
+  // popup when: no partner and the free preview (ACCESS_PREVIEW_MINUTES from their first
+  // visit) is over, or Elefin says they aren't under the IB. Replaces ACCESS_REFERRAL_OPEN.
+  ACCESS_SOFT_GATE: z
+    .string()
+    .default('false')
+    .transform(v => v.toLowerCase() === 'true' || v === '1'),
+  ACCESS_PREVIEW_MINUTES: z.coerce.number().int().min(1).max(1440).default(3),
+  // The partner whose Elefin key stands for the whole IB: traders without a partner, or
+  // whose partner has no key, are looked up with it. Matched traders are linked to it.
+  ACCESS_HOUSE_PARTNER_CODE: z.string().trim().toUpperCase().optional(),
+  // Where "Open an Elefin account under us" goes (the IB's Elefin signup link).
+  ACCESS_ELEFIN_SIGNUP_URL: z.string().url().optional(),
 
   // ── Trade sync (MT5 deals stored in Postgres) ─────────────────────────────
   /** A user-facing read older than this triggers a background refresh. */

@@ -1037,6 +1037,10 @@ model UserAccess {
   tradeCount7d      Int            @default(0)
   activityCheckedAt DateTime?
   lastDeniedReason  String?
+  /// Soft gate: first visit of a trader with no partner; the free preview runs from here.
+  previewStartedAt  DateTime?
+  /// Soft gate: last lookup of a trader with no partner (or a keyless partner) with the IB's key.
+  elefinCheckedAt   DateTime?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 

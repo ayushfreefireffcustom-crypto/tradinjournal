@@ -5,11 +5,13 @@
 // around the page, plus the ⌘K palette (components/v6/command-palette.tsx).
 import Logo from '@/components/logo';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import type { BrokerAccount } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
 import { LoadingScreen } from '@/components/loader';
-import { usePlatformAccess } from '@/lib/use-platform-access';
+import { gateDeadline, isGateLocked, usePlatformAccess } from '@/lib/use-platform-access';
+import type { AccessGate as Gate } from '@/lib/access-api';
 import { PARTNERS_ENABLED, TRADING_ENABLED } from '@/lib/features';
 import { UsageTracker } from '@/components/usage-tracker';
 import LocationGate from '@/components/location-gate';
@@ -18,12 +20,19 @@ import { IAdmin, IBell, IBrokers, ILink, ILock, IPartner, ISettings, IStar, IUse
 import CommandPalette from '@/components/v6/command-palette';
 import '@/styles/v6/tokens.css';
 import '@/styles/v6/components.css';
+// The soft gate's popup is loaded lazily; its styles ship with the shell so they're always there.
+import '@/styles/v6/access.css';
+import '@/styles/v6/gate.css';
 import Tour from '@/components/v6/tour';
 import { useShellAccounts } from '@/lib/use-accounts';
 import { perkFor, usePerks } from '@/lib/use-perks';
 import { LockedFeature } from '@/components/v6/account/locked-feature';
 import { getViewAs, type ViewAs } from '@/lib/view-as';
 import { ibApi } from '@/lib/ib-api';
+
+// The soft gate's popup and preview pill: only people who aren't confirmed yet need them.
+const AccessGate = dynamic(() => import('@/components/v6/access/access-gate'), { ssr: false });
+const PreviewPill = dynamic(() => import('@/components/v6/access/access-gate').then(m => m.PreviewPill), { ssr: false });
 
 interface Props {
   children: ReactNode;
@@ -100,8 +109,25 @@ export default function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
-  const { status: accessStatus, loading: accessLoading, blocked: accessBlocked } = usePlatformAccess();
+  const { status: accessStatus, loading: accessLoading, blocked: accessBlocked, refresh: refreshAccess, accept: acceptAccess } = usePlatformAccess();
   const [cmdk, setCmdk] = useState(false);
+
+  // Soft gate. Locked: the app stays drawn but inert and blurred under the popup. /access
+  // stays usable (the partner page is how some people sort it out). When access comes back
+  // while the popup is up (a background check found them), it stays to say so until closed.
+  const gate = accessStatus?.gate ?? null;
+  const onAccessPage = pathname === '/access' || pathname.startsWith('/access/');
+  const locked = isGateLocked(accessStatus) && !onAccessPage;
+  const [held, setHeld] = useState<Gate | null>(null);
+  const [early, setEarly] = useState(false);
+  useEffect(() => { if (locked && gate) setHeld(gate); }, [locked, gate]);
+  const previewing = gate?.state === 'preview' && !onAccessPage;
+  const gateShown = locked || (!!held && !onAccessPage) || (early && previewing);
+  const shownGate = locked ? gate : held ?? (early && previewing ? gate : null);
+  const deadline = gateDeadline(accessStatus);
+  const closeGate = useCallback(() => { setHeld(null); setEarly(false); }, []);
+  const gateRef = useRef(gateShown);
+  gateRef.current = gateShown;
   const perks = usePerks(!!session?.session);
 
   // Send signed-out visitors to sign in, remembering where they were headed.
@@ -113,7 +139,7 @@ export default function AppShell({
   // ⌘K / Ctrl-K opens the page switcher anywhere in the app.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setCmdk(v => !v); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!gateRef.current) setCmdk(v => !v); }
       if (e.key === 'Escape') setCmdk(false);
     };
     window.addEventListener('keydown', onKey);
@@ -161,7 +187,8 @@ export default function AppShell({
   return (
     <>
       <UsageTracker />
-      <LocationGate />
+      {!gateShown && <LocationGate />}
+      <div inert={gateShown} className="ag-host" style={{ display: 'contents' }} aria-hidden={gateShown || undefined}>
       <Frame
         activeHref={current?.href} pageTitle={pageTitle ?? current?.label ?? ''} subtitle={pageSubtitle} heading={heading} user={user}
         isAdmin={isAdmin} isPartner={isPartner} partnerTodo={partnerTodo}
@@ -171,7 +198,17 @@ export default function AppShell({
       >
         {lockedPerk ? <LockedFeature label={lockedPerk.label} /> : children}
       </Frame>
-      <Tour />
+      </div>
+      {gateShown && shownGate && user ? (
+        <AccessGate
+          gate={shownGate} email={user.email} mode={locked || held ? 'blocked' : 'preview'} deadline={deadline}
+          unlocked={!locked && !!held} onAccept={acceptAccess} onRefresh={refreshAccess} onClose={closeGate}
+          onSignOut={() => void authClient.signOut().then(() => router.replace('/login'))}
+        />
+      ) : previewing && deadline != null ? (
+        <PreviewPill deadline={deadline} onOpen={() => setEarly(true)} />
+      ) : null}
+      {!gateShown && <Tour />}
       {cmdk && (
         <CommandPalette
           pages={pages} accountId={sel?.id} onClose={() => setCmdk(false)} onGo={href => { setCmdk(false); router.push(href); }}

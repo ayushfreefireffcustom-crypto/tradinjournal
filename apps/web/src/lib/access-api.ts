@@ -18,6 +18,23 @@ export interface AccessStatusDto {
   /** 'broker' = connect an MT5 account on an Elefin server; 'api' = Elefin's partner API check. */
   elefinCheck?: 'broker' | 'partner' | 'api';
   maintenance: { enabled: boolean; message: string | null };
+  /** Soft gate (preview / waiting on Elefin / locked behind the popup); null when it doesn't apply. */
+  gate?: AccessGate | null;
+}
+
+/**
+ * preview  — no partner; the app works for `endsInSec` more seconds, then the popup locks it;
+ * checking — joined through a partner; in while Elefin hasn't said no;
+ * blocked  — the popup locks the app (status is ELEFIN_REQUIRED).
+ */
+export interface AccessGate {
+  state: 'preview' | 'checking' | 'blocked';
+  reason: 'not_registered' | 'not_under_ib' | 'on_hold' | null;
+  endsInSec: number | null;
+  previewMinutes: number;
+  partner: { name: string; code: string | null } | null;
+  signupUrl: string | null;
+  checkedAt: string | null;
 }
 
 export interface VerifyElefinInput {
