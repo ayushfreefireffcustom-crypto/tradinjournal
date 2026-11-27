@@ -2,8 +2,8 @@
 // locks the app:
 //   - no partner: once their free preview (ACCESS_PREVIEW_MINUTES from the first visit)
 //     is over, until Elefin confirms them under the IB;
-//   - joined through a partner: only once Elefin has said they aren't under the IB (or
-//     their account there is on hold). Until Elefin answers, they're in.
+//   - joined through a partner: once Elefin has said they aren't under the IB (or their
+//     account there is on hold) and their preview is over. Until Elefin answers, they're in.
 // This file only decides; access.service gathers the facts and applies the answer.
 import type { AccessGateDto } from '@tradinjournal/contracts';
 
@@ -37,15 +37,18 @@ export function decideSoftGate(f: SoftGateFacts): SoftGateDecision {
     signupUrl: f.signupUrl,
     checkedAt: f.checkedAt != null ? new Date(f.checkedAt).toISOString() : null,
   };
+  // Everyone gets the same preview from their first visit.
+  const start = f.previewStartedAt ?? f.now;
+  const left = start + f.previewMinutes * 60_000 - f.now;
   if (f.partner) {
     if (f.verdict && REFUSED.has(f.verdict.status)) {
       const reason = f.verdict.signal && HELD.has(f.verdict.signal) ? 'on_hold' : 'not_under_ib';
+      // Elefin said no: they still get the rest of their preview, then the popup locks it.
+      if (left > 0) return { pass: true, gate: { ...base, state: 'preview', reason, endsInSec: Math.ceil(left / 1000) } };
       return { pass: false, gate: { ...base, state: 'blocked', reason, endsInSec: null } };
     }
     return { pass: true, gate: { ...base, state: 'checking', reason: null, endsInSec: null } };
   }
-  const start = f.previewStartedAt ?? f.now;
-  const left = start + f.previewMinutes * 60_000 - f.now;
   if (left > 0) {
     return { pass: true, gate: { ...base, state: 'preview', reason: 'not_registered', endsInSec: Math.ceil(left / 1000) } };
   }

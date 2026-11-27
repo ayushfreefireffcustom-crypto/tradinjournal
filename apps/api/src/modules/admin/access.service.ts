@@ -147,8 +147,8 @@ const softGateOn = () => env.ACCESS_SOFT_GATE && evidenceMode() === 'partner';
 
 /**
  * Soft gate facts for someone not (yet) confirmed: their active partner and Elefin's
- * answer under it, or their free preview. The first visit without a partner starts the
- * preview and asks Elefin (with the IB's key) straight away, in the background.
+ * answer under it, and their free preview. The first visit starts the preview (for
+ * everyone) and asks Elefin straight away, in the background.
  */
 async function softGate(row: UserAccess): Promise<{ pass: boolean; gate: AccessGateDto }> {
   const userId = row.userId;
@@ -168,7 +168,7 @@ async function softGate(row: UserAccess): Promise<{ pass: boolean; gate: AccessG
     : null;
   const now = Date.now();
   let previewStartedAt = row.previewStartedAt?.getTime() ?? null;
-  if (!partner && previewStartedAt == null) {
+  if (previewStartedAt == null) {
     // Only the first request sets it (two tabs racing both read null).
     await prisma.userAccess.updateMany({ where: { userId, previewStartedAt: null }, data: { previewStartedAt: new Date(now) } });
     const fresh = await prisma.userAccess.findUnique({ where: { userId }, select: { previewStartedAt: true } });

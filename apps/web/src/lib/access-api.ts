@@ -23,7 +23,8 @@ export interface AccessStatusDto {
 }
 
 /**
- * preview  — no partner; the app works for `endsInSec` more seconds, then the popup locks it;
+ * preview  — the app works for `endsInSec` more seconds, then the popup locks it (no partner,
+ *            or Elefin said no to their partner);
  * checking — joined through a partner; in while Elefin hasn't said no;
  * blocked  — the popup locks the app (status is ELEFIN_REQUIRED).
  */

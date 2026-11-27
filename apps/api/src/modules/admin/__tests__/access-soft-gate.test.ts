@@ -114,11 +114,20 @@ describe('soft gate', () => {
     const s = await get('u3');
     expect(s.status).toBe('FULL_ACCESS');
     expect(s.gate).toMatchObject({ state: 'checking', partner: { name: 'Amrev', code: 'AMREVX' } });
-    expect(rows.get('u3')?.previewStartedAt ?? null).toBeNull();
+    expect(rows.get('u3')?.previewStartedAt).toBeInstanceOf(Date); // their preview starts too
   });
 
-  it('partner: locked once Elefin says they aren’t under the IB', async () => {
+  it('partner: Elefin says no, but they get their 3 minutes first', async () => {
+    referrals = { u12: 'p1' };
+    verifs = [{ userId: 'u12', partnerId: 'p1', broker: 'elefin', status: 'NOT_FOUND', signal: 'elefin-none' }];
+    const s = await get('u12');
+    expect(s.status).toBe('FULL_ACCESS');
+    expect(s.gate).toMatchObject({ state: 'preview', reason: 'not_under_ib', endsInSec: 180 });
+  });
+
+  it('partner: locked once Elefin says they aren’t under the IB and the preview is over', async () => {
     referrals = { u4: 'p1' };
+    rows.set('u4', { ...blank('u4'), previewStartedAt: new Date(Date.now() - 4 * 60_000) });
     verifs = [{ userId: 'u4', partnerId: 'p1', broker: 'elefin', status: 'NOT_FOUND', signal: 'elefin-none', checkedAt: new Date() }];
     const s = await get('u4');
     expect(s.status).toBe('ELEFIN_REQUIRED');
@@ -128,6 +137,7 @@ describe('soft gate', () => {
 
   it('partner: on hold at Elefin', async () => {
     referrals = { u5: 'p1' };
+    rows.set('u5', { ...blank('u5'), previewStartedAt: new Date(Date.now() - 4 * 60_000) });
     verifs = [{ userId: 'u5', partnerId: 'p1', broker: 'elefin', status: 'NOT_FOUND', signal: 'elefin-suspended' }];
     expect((await get('u5')).gate?.reason).toBe('on_hold');
   });

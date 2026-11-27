@@ -20,7 +20,8 @@ export type PlatformAccessStatusDto = z.infer<typeof platformAccessStatusSchema>
 
 /**
  * Soft gate state:
- *  preview  — no partner; in for `endsInSec` more seconds, then the popup locks the app;
+ *  preview  — in for `endsInSec` more seconds, then the popup locks the app (no partner,
+ *             or Elefin said no to their partner);
  *  checking — joined through a partner; in while Elefin hasn't said no;
  *  blocked  — the popup locks the app (status is ELEFIN_REQUIRED).
  */

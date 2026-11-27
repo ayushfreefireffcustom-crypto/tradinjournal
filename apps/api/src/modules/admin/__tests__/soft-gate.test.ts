@@ -37,19 +37,25 @@ describe('decideSoftGate', () => {
     }
   });
 
-  it('partner, Elefin says not under the IB: blocked', () => {
-    const d = decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'NOT_FOUND', signal: 'elefin-none' }, checkedAt: NOW - 1000 }));
+  it('partner, Elefin says not under the IB but the preview is running: in, counting down', () => {
+    const d = decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'NOT_FOUND', signal: 'elefin-none' }, previewStartedAt: NOW - 60_000 }));
+    expect(d.pass).toBe(true);
+    expect(d.gate).toMatchObject({ state: 'preview', reason: 'not_under_ib', endsInSec: 120 });
+  });
+
+  it('partner, Elefin says not under the IB and the preview is over: blocked', () => {
+    const d = decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'NOT_FOUND', signal: 'elefin-none' }, checkedAt: NOW - 1000, previewStartedAt: NOW - 180_000 }));
     expect(d.pass).toBe(false);
     expect(d.gate).toMatchObject({ state: 'blocked', reason: 'not_under_ib', checkedAt: new Date(NOW - 1000).toISOString() });
   });
 
   it('partner, Elefin account suspended or inactive: blocked as on hold', () => {
     for (const signal of ['elefin-suspended', 'elefin-inactive']) {
-      expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'NOT_FOUND', signal } })).gate.reason).toBe('on_hold');
+      expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'NOT_FOUND', signal }, previewStartedAt: NOW - 200_000 })).gate).toMatchObject({ state: 'blocked', reason: 'on_hold' });
     }
   });
 
   it('partner, an admin rejected them: blocked', () => {
-    expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'REJECTED', signal: null } })).pass).toBe(false);
+    expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status: 'REJECTED', signal: null }, previewStartedAt: NOW - 200_000 })).pass).toBe(false);
   });
 });
