@@ -14,6 +14,7 @@ import OptionsHead, { useOptionsCtx } from '@/components/v6/options/head';
 import { daysLabel, expiryLabel, fmtCompact, fmtNum, fmtUsd, ivPct, optionsApi, type OptionQuote } from '@/lib/options-api';
 import '@/styles/v6/markets.css';
 import '@/styles/v6/options.css';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 type Col = 'mark' | 'bid' | 'ask' | 'bidSize' | 'askSize' | 'last' | 'markIv' | 'bidIv' | 'askIv' | 'delta' | 'gamma' | 'theta' | 'vega' | 'oi' | 'volume' | 'change24h';
 const COLS: Record<Col, { label: string; cell: (q: OptionQuote) => string; tone?: (q: OptionQuote) => string }> = {
@@ -94,7 +95,7 @@ export default function OptionsChainPage() {
     <AppShell legacy={false} pageTitle="Options" pageSubtitle="Delta Exchange India option chain">
       <div className="x-page op-page" data-testid="op-chain-page">
         {ctx && <OptionsHead ctx={ctx} setCtx={setCtx} spot={d?.spot} right={<button className="x-btn x-btn--sm" onClick={() => setColsOpen(true)} data-testid="op-cols">Columns</button>} />}
-        {ch.error && !d ? <ErrorCard message={ch.error} onRetry={ch.reload} /> : !d ? <div className="x-skel" style={{ height: 520 }} /> : (
+        {ch.error && !d ? <ErrorCard message={ch.error} onRetry={ch.reload} /> : !d ? <DataLoading label="Loading the option chain" count={9} /> : (
           <>
             <div className="op-exps" role="tablist" aria-label="Expiry" data-testid="op-expiries">
               {d.expiries.map((e) => (

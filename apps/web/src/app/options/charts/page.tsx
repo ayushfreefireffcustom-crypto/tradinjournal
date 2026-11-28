@@ -13,6 +13,7 @@ import { daysLabel, expiryLabel, fmtNum, fmtUsd, optionsApi, type Resolution } f
 import '@/styles/v6/kit.css';
 import '@/styles/v6/markets.css';
 import '@/styles/v6/options.css';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 const RANGES: Array<[Resolution, number, string]> = [['15m', 1, '1D'], ['1h', 3, '3D'], ['1h', 7, '7D']];
 const COLORS = ['var(--sc-1)', 'var(--sc-2)', 'var(--sc-3)', 'var(--sc-4)', 'var(--g)'];
@@ -51,7 +52,7 @@ export default function OptionsChartsPage() {
     <AppShell legacy={false} pageTitle="Options charts" pageSubtitle="Premium and open interest over time">
       <div className="x-page op-page" data-testid="op-charts-page">
         {ctx && <OptionsHead ctx={ctx} setCtx={setCtx} spot={d?.spot} />}
-        {ch.error && !d ? <ErrorCard message={ch.error} onRetry={ch.reload} /> : !d ? <div className="x-skel" style={{ height: 520 }} /> : (
+        {ch.error && !d ? <ErrorCard message={ch.error} onRetry={ch.reload} /> : !d ? <DataLoading label="Loading options data" kind="chart" height={520} /> : (
           <>
             <div className="op-chart-bar">
               <div className="op-exps" role="tablist" aria-label="Expiry">{d.expiries.map((e) => <button key={e.code} type="button" role="tab" aria-selected={d.expiry === e.code} onClick={() => setExpiry(e.code)} data-testid={`op-ch-exp-${e.code}`}><b>{expiryLabel(e.expiry)}</b><span className="x-muted">{daysLabel(e.days)}</span></button>)}</div>

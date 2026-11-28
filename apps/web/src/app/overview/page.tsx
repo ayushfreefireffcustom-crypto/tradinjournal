@@ -16,6 +16,7 @@ import '@/styles/v6/tools.css';
 import '@/styles/v6/markets.css';
 import Freshness from '@/components/v6/ui/freshness';
 import { Chg, Delta, Kpi, Pair, Spark, Split } from '@/components/v6/ui/lux';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -45,7 +46,7 @@ export default function OverviewPage() {
     <AppShell legacy={false} pageTitle="Market overview" pageSubtitle={<>Crypto and markets at a glance{o.data && <> · <Freshness at={o.data.asOf} /></>}</>}>
       <div className="x-page ov-page" data-testid="ov-page">
         {brief.data && <BriefCard b={brief.data} />}
-        {o.error ? <ErrorCard message={o.error} onRetry={o.reload} /> : !o.data ? <div className="x-skel" style={{ height: 420 }} /> : (
+        {o.error ? <ErrorCard message={o.error} onRetry={o.reload} /> : !o.data ? <DataLoading label="Fetching live prices across markets" kind="tiles" count={8} /> : (
           <>
             <KpiStrip o={o.data} />
             <MacroTiles o={o.data} />
@@ -296,7 +297,7 @@ function CorrelationCard() {
           {([30, 90, 180] as const).map(d => <button key={d} type="button" role="radio" aria-checked={days === d} onClick={() => setDays(d)} data-testid={`ov-corr-${d}`}>{d}d</button>)}
         </div>
       </div>
-      {c.error ? <p className="cp-err">{c.error}</p> : !c.data ? <div className="x-skel" style={{ height: 300 }} /> : (
+      {c.error ? <p className="cp-err">{c.error}</p> : !c.data ? <DataLoading label="Loading the chart" kind="chart" height={300} /> : (
         <div className="ov-corr-wrap">
           <table className="ov-corr" data-testid="ov-corr-table">
             <thead><tr><th />{c.data.symbols.map(s => <th key={s} scope="col"><span>{s}</span></th>)}</tr></thead>

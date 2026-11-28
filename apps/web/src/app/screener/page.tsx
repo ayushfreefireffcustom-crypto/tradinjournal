@@ -27,6 +27,7 @@ import '@/styles/v6/kit.css';
 import '@/styles/v6/tools.css';
 import Freshness from '@/components/v6/ui/freshness';
 import { Chg, Meter, Pair } from '@/components/v6/ui/lux';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 // ── Editable rows ─────────────────────────────────────────────────────────────
 // A row is one filter in the editor; "between" is two filters when run.
@@ -250,7 +251,7 @@ export default function ScreenerPage() {
               {SCREENER_UNIVERSES.map(u => <button key={u} type="button" role="radio" aria-checked={universe === u} onClick={() => setUniverse(u)} data-testid={`sc-uni-${u}`}>Top {u}</button>)}
             </div>
           </div>
-          {!cat.data ? <div className="x-skel" style={{ height: 80 }} /> : (
+          {!cat.data ? <DataLoading label="Loading the filters" kind="tiles" count={3} /> : (
             <details className="sc-filters" open={filtersOpen} onToggle={e => setFiltersOpen((e.target as HTMLDetailsElement).open)}>
               <summary data-testid="sc-filters-toggle">Filters <span className="x-muted">{filterCount ? `${filterCount} filter${filterCount === 1 ? '' : 's'}${groups.length > 1 ? ` in ${groups.length} “or” groups` : ''}` : 'none'}</span></summary>
               <div className="sc-filters-body">
@@ -273,7 +274,7 @@ export default function ScreenerPage() {
           )}
         </section>
 
-        {err ? <ErrorCard message={err} onRetry={() => void run()} /> : !res ? <div className="x-skel cp-skel-table" /> : (
+        {err ? <ErrorCard message={err} onRetry={() => void run()} /> : !res ? <DataLoading label="Scanning the market for pairs that match" count={8} /> : (
           <section className={`x-card ${running ? 'sc-stale' : ''}`} aria-label="Results" aria-busy={running}>
             <div className="x-ch">
               <h2 data-testid="sc-count">{res.matched} of {res.scanned} match</h2>

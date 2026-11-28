@@ -34,8 +34,14 @@ export const schemas = {
 export const MOCKS_ON = process.env.NEXT_PUBLIC_USE_MOCKS === 'true';
 
 /** 404 outside mock mode; null when the handler may run. */
-export function mockGate(): Response | null {
-  return MOCKS_ON ? null : Response.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
+/** Reads of the sample book are open in every build (sample mode shows them to traders who
+ *  haven't connected MT5 yet; it's the same fixed demo data for everyone). Anything that
+ *  writes to the in-memory book stays mock-build only. */
+const SAMPLE_READS = /\/insights\/tradelog\/paths$/;
+export function mockGate(req?: Request): Response | null {
+  if (MOCKS_ON) return null;
+  if (req && (req.method === 'GET' || SAMPLE_READS.test(new URL(req.url).pathname))) return null;
+  return Response.json({ error: { code: 'NOT_FOUND', message: 'Not found' } }, { status: 404 });
 }
 
 export function okJson<T>(data: T): Response {

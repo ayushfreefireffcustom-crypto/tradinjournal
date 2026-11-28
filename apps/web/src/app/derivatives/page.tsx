@@ -14,6 +14,7 @@ import '@/styles/v6/kit.css';
 import '@/styles/v6/tools.css';
 import Freshness from '@/components/v6/ui/freshness';
 import { Chg, Kpi, Meter, Pair, Split } from '@/components/v6/ui/lux';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 const SNAP_KEY = 'tradelogs.derivatives.snapshot';
 interface Snapshot { at: number; rows: Record<string, { f: number | null; oi: number | null }> }
@@ -79,7 +80,7 @@ export default function DerivativesPage() {
   return (
     <AppShell legacy={false} pageTitle="Derivatives" pageSubtitle={<>Funding, open interest and positioning across USDT perpetuals {d.data && <> · <Freshness at={d.data.asOf} /></>}</>}>
       <div className="x-page dv" data-testid="dv-page">
-        {d.error ? <ErrorCard message={d.error} onRetry={d.reload} /> : !data ? <div className="x-skel" style={{ height: 420 }} /> : !data.source ? (
+        {d.error ? <ErrorCard message={d.error} onRetry={d.reload} /> : !data ? <DataLoading label="Fetching funding, open interest and liquidations from the exchanges" kind="tiles" count={6} /> : !data.source ? (
           <div className="x-card"><EmptyState icon="pulse" ghost="bars" tone="warn" testId="dv-down" title="No derivatives data right now"
             actions={<button className="x-btn x-btn--hi" onClick={() => void d.reload()}>Try again</button>}>{data.note}</EmptyState></div>
         ) : (

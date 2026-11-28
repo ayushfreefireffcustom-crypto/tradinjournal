@@ -5,7 +5,7 @@
 // around the page, plus the ⌘K palette (components/v6/command-palette.tsx).
 import Logo from '@/components/logo';
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, useContext } from 'react';
 import dynamic from 'next/dynamic';
 import type { BrokerAccount } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
@@ -24,8 +24,10 @@ import '@/styles/v6/components.css';
 import '@/styles/v6/access.css';
 import '@/styles/v6/gate.css';
 import Tour from '@/components/v6/tour';
-import { useBrokerCount, useShellAccounts } from '@/lib/use-accounts';
-import NoBrokerPreview, { NO_BROKER_PAGES } from '@/components/v6/no-broker-preview';
+import { useShellAccounts } from '@/lib/use-accounts';
+import { SampleContext } from '@/components/sample-gate';
+import { SAMPLE_PAGES } from '@/lib/sample-mode';
+import '@/styles/v6/no-broker.css';
 import { perkFor, usePerks } from '@/lib/use-perks';
 import { LockedFeature } from '@/components/v6/account/locked-feature';
 import { getViewAs, type ViewAs } from '@/lib/view-as';
@@ -130,9 +132,8 @@ export default function AppShell({
   const gateRef = useRef(gateShown);
   gateRef.current = gateShown;
   const perks = usePerks(!!session?.session);
-  // Pages built from the trader's own trades: before MT5 is connected they show a preview.
-  const needsBroker = pathname in NO_BROKER_PAGES;
-  const brokerCount = useBrokerCount(needsBroker && !!session?.session);
+  // No broker yet on a page built from their trades: it runs on sample data (SampleGate).
+  const sample = useContext(SampleContext);
 
   // Send signed-out visitors to sign in, remembering where they were headed.
   useEffect(() => {
@@ -196,11 +197,16 @@ export default function AppShell({
       <Frame
         activeHref={current?.href} pageTitle={pageTitle ?? current?.label ?? ''} subtitle={pageSubtitle} heading={heading} user={user}
         isAdmin={isAdmin} isPartner={isPartner} partnerTodo={partnerTodo}
-        accounts={accounts} selected={sel} onSelectAccount={onSelectAccount ?? (pageAccounts === undefined ? shellAccounts.select : undefined)} onConnectClick={onConnectClick}
-        onSync={onSync} syncing={syncing} syncedLabel={syncedAt ? `Synced ${timeAgo(syncedAt)}` : sel?.lastSyncAt ? `Synced ${timeAgo(sel.lastSyncAt)}` : null}
+        accounts={sample ? [] : accounts} selected={sample ? null : sel} onSelectAccount={onSelectAccount ?? (pageAccounts === undefined ? shellAccounts.select : undefined)} onConnectClick={sample ? undefined : onConnectClick}
+        onSync={sample ? undefined : onSync} syncing={syncing} syncedLabel={syncedAt ? `Synced ${timeAgo(syncedAt)}` : sel?.lastSyncAt ? `Synced ${timeAgo(sel.lastSyncAt)}` : null}
         actions={actions} onOpenSearch={() => setCmdk(true)} onSignOut={() => authClient.signOut()}
       >
-        {lockedPerk ? <LockedFeature label={lockedPerk.label} /> : needsBroker && brokerCount === 0 ? <NoBrokerPreview path={pathname} /> : children}
+        {lockedPerk ? <LockedFeature label={lockedPerk.label} /> : sample ? (
+          <div className="nb">
+            <p className="nb-bar" role="note" data-testid="sample-bar"><span className="nb-dot" aria-hidden /><span className="nb-line">{SAMPLE_PAGES[pathname]}</span></p>
+            {children}
+          </div>
+        ) : children}
       </Frame>
       </div>
       {gateShown && shownGate && user ? (
@@ -212,7 +218,7 @@ export default function AppShell({
       ) : previewing && deadline != null ? (
         <PreviewPill deadline={deadline} onOpen={() => setEarly(true)} />
       ) : null}
-      {!gateShown && !(needsBroker && brokerCount === 0) && <Tour />}
+      {!gateShown && !sample && <Tour />}
       {cmdk && (
         <CommandPalette
           pages={pages} accountId={sel?.id} onClose={() => setCmdk(false)} onGo={href => { setCmdk(false); router.push(href); }}

@@ -5,6 +5,7 @@ import ClickBurstEffect from '@/components/click-burst-effect';
 import CursorGlow from '@/components/cursor-glow';
 import { ToastProvider } from '@/components/toast';
 import PwaSetup from '@/components/pwa-setup';
+import SampleGate from '@/components/sample-gate';
 import { SITE_DESCRIPTION, SITE_OG_IMAGE, SITE_TITLE, SITE_URL } from '@/lib/site-meta';
 
 // Type (E2, 2 Nov 2026): Inter for everything, numbers with tabular figures.
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-screen bg-app text-fg antialiased">
         <ClickBurstEffect />
         <CursorGlow />
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider><SampleGate>{children}</SampleGate></ToastProvider>
         <PwaSetup />
       </body>
     </html>

@@ -12,6 +12,7 @@ import { daysLabel, expiryLabel, fmtCompact, fmtNum, fmtUsd, ivPct, optionsApi }
 import '@/styles/v6/tools.css';
 import '@/styles/v6/markets.css';
 import '@/styles/v6/options.css';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 export default function OptionsOverviewPage() {
   const [ctx, setCtx] = useOptionsCtx();
@@ -31,7 +32,7 @@ export default function OptionsOverviewPage() {
     <AppShell legacy={false} pageTitle="Options overview" pageSubtitle="What the options market is pricing">
       <div className="x-page op-page" data-testid="op-overview-page">
         {ctx && <OptionsHead ctx={ctx} setCtx={setCtx} spot={d?.spot} />}
-        {o.error && !d ? <ErrorCard message={o.error} onRetry={o.reload} /> : !d ? <div className="x-skel" style={{ height: 520 }} /> : (
+        {o.error && !d ? <ErrorCard message={o.error} onRetry={o.reload} /> : !d ? <DataLoading label="Loading the options market" kind="tiles" count={6} /> : (
           <>
             <section className="op-strip" aria-label="Market" data-testid="op-ov-strip">
               <div><span>Gamma centre</span><b className="m">{d.gammaCentre == null ? '—' : k0(d.gammaCentre)}</b><small className="x-muted">where gamma × OI is concentrated</small></div>

@@ -1,0 +1,31 @@
+/* components/v6/ui/data-loading.tsx */
+.v6 .dl { position: relative; overflow: hidden; border-radius: var(--r-card, 18px); background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); padding: 18px 18px 14px; }
+.v6 .dl-run { position: absolute; left: 0; top: 0; height: 2px; width: 32%; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--g), transparent); animation: dl-run 1.5s cubic-bezier(.45, 0, .2, 1) infinite; }
+.v6 .dl-note { margin: 0 0 14px; display: flex; align-items: center; gap: 8px; font-size: var(--t2); color: var(--mut); }
+.v6 .dl-note i { width: 6px; height: 6px; border-radius: 50%; background: var(--g); animation: dl-pulse 1.2s ease-in-out infinite; flex: none; }
+.v6 .dl :is(.dl-av, .dl-tx i, .dl-num i, .dl-tiles i, .dl-tiles b) { display: block; border-radius: 6px; background: var(--s2); }
+html[data-theme=light] .v6 .dl :is(.dl-av, .dl-tx i, .dl-num i, .dl-tiles i, .dl-tiles b) { background: #ECECEF; }
+.v6 .dl-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.v6 .dl-rows li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); animation: dl-breathe 1.8s ease-in-out infinite both; }
+.v6 .dl-rows li:first-child { border-top: 0; }
+.v6 .dl-av { width: 32px; height: 32px; border-radius: 50% !important; }
+.v6 .dl-tx { display: grid; gap: 6px; }
+.v6 .dl-tx i { height: 10px; }
+.v6 .dl-tx i + i { height: 8px; opacity: .7; }
+.v6 .dl-num { display: grid; gap: 6px; justify-items: end; }
+.v6 .dl-num i { width: 64px; height: 10px; }
+.v6 .dl-num i + i { width: 40px; height: 8px; opacity: .7; }
+.v6 .dl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.v6 .dl-tiles > div { display: grid; gap: 8px; padding: 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); animation: dl-breathe 1.8s ease-in-out infinite both; }
+.v6 .dl-tiles i { height: 9px; width: 45%; }
+.v6 .dl-tiles b { height: 22px; width: 70%; }
+.v6 .dl-tiles i:last-child { width: 80%; opacity: .7; }
+.v6 .dl-chart { height: calc(100% - 30px); min-height: 160px; display: flex; align-items: flex-end; }
+.v6 .dl-chart svg { width: 100%; height: 70%; }
+.v6 .dl-chart path { fill: none; stroke: var(--s3); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 6 8; animation: dl-dash 1.6s linear infinite; vector-effect: non-scaling-stroke; }
+html[data-theme=light] .v6 .dl-chart path { stroke: #DADADF; }
+@keyframes dl-run { from { left: -32%; } to { left: 100%; } }
+@keyframes dl-pulse { 50% { opacity: .35; } }
+@keyframes dl-breathe { 50% { opacity: .55; } }
+@keyframes dl-dash { to { stroke-dashoffset: -28; } }
+@media (prefers-reduced-motion: reduce) { .v6 .dl-run, .v6 .dl-note i, .v6 .dl-rows li, .v6 .dl-tiles > div, .v6 .dl-chart path { animation: none; } }

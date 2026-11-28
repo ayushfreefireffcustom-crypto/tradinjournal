@@ -19,6 +19,7 @@ import '@/styles/v6/tools.css';
 import '@/styles/v6/markets.css';
 import Freshness from '@/components/v6/ui/freshness';
 import { Chg, Kpi, Pair, Split } from '@/components/v6/ui/lux';
+import DataLoading from '@/components/v6/ui/data-loading';
 
 type Show = 'all' | 'buy' | 'sell';
 const isBuy = (l: RatingLabel | null | undefined) => l === 'buy' || l === 'strong_buy';
@@ -73,7 +74,7 @@ export default function SignalsPage() {
           </div>
         </section>
 
-        {list.error ? <ErrorCard message={list.error} onRetry={list.reload} /> : !list.data ? <div className="x-skel cp-skel-table" /> : (
+        {list.error ? <ErrorCard message={list.error} onRetry={list.reload} /> : !list.data ? <DataLoading label="Rating the top pairs on live prices" count={8} /> : (
           <>
             <section className="lx-kpis" aria-label="Breadth" data-testid="sg-breadth">
               {breadth.map(b => {
@@ -159,7 +160,7 @@ function SymbolDetail({ symbol, onClose }: { symbol: string; onClose: () => void
     <Modal title={`${symbol} technical rating`} wide onClose={onClose} testId="sg-detail"
       sub={r?.barTime ? `${tf} bar that opened ${when(r.barTime)} · ${r.bars} closed bars` : undefined}
       footer={<><Link className="x-btn" href={`/charts?symbol=${encodeURIComponent(symbol)}&tf=${tf}`}>Open chart</Link><button className="x-btn x-btn--hi" onClick={onClose}>Done</button></>}>
-      {d.error ? <p className="cp-err" data-testid="sg-detail-error">{d.error}</p> : !d.data ? <div className="x-skel" style={{ height: 240 }} /> : (
+      {d.error ? <p className="cp-err" data-testid="sg-detail-error">{d.error}</p> : !d.data ? <DataLoading label="Reading this symbol" kind="chart" height={240} /> : (
         <div className="sg-detail">
           <div className="x-seg x-seg--in x-seg--sm" role="radiogroup" aria-label="Timeframe">
             {d.data.timeframes.map(t => (

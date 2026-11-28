@@ -1,20 +1,11 @@
-/* No broker yet (components/v6/no-broker-preview.tsx): one thin line, then the page on
-   sample data, as it is. */
-.v6.nb { display: grid; gap: 12px; }
-.v6 .nb-bar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-radius: 12px;
-  background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--t2); color: var(--mut); }
+/* No broker yet (app-shell + components/sample-gate): one thin line above a page that's
+   running on sample data. */
+.v6 .nb { display: grid; gap: 12px; min-width: 0; }
+.v6 .nb-bar { margin: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-radius: 12px;
+  background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); font-size: var(--t2); line-height: 1.45; color: var(--mut); }
 .v6 .nb-dot { width: 6px; height: 6px; border-radius: 50%; background: #F5A524; flex: none; }
 .v6 .nb-line { flex: 1; min-width: 0; }
-.v6 .nb-shot { position: relative; border-radius: 14px; overflow: hidden; pointer-events: none; user-select: none; }
-.v6 .nb-img { display: block; width: 100%; height: auto; }
-.v6 .nb-light { display: none; }
-html[data-theme=light] .v6 .nb-dark { display: none; }
-html[data-theme=light] .v6 .nb-light { display: block; }
-/* only the cut at the bottom fades */
-.v6 .nb-shot::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: linear-gradient(180deg, transparent, var(--bg)); }
 @media (max-width: 560px) {
   .v6 .nb-bar { align-items: flex-start; padding: 10px 12px; }
   .v6 .nb-dot { margin-top: 7px; }
-  .v6 .nb-shot { height: 420px; }
-  .v6 .nb-img { width: 210%; max-width: none; }
 }

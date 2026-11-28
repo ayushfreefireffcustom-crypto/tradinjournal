@@ -60,9 +60,8 @@ export function useAccounts(initialIdOverride?: string | null) {
   });
   const [loading, setLoading] = useState(() => !cache);
 
-  // No broker yet is fine: every page opens. Pages that are built from the trader's own
-  // trades show a preview of themselves on demo data with a "Connect MT5" card instead
-  // (AppShell › NoBrokerPreview), so a new trader can look round the whole app first.
+  // No broker yet is fine: every page opens. Pages built from the trader's own trades run
+  // on sample data until MT5 is connected (components/sample-gate, lib/sample-mode).
 
   // Initial load — read the persisted selection inside the effect (never during
   // render) so server and client first paint match.
@@ -147,15 +146,3 @@ export function useShellAccounts(on: boolean) {
   return { accounts: accs, selected, select };
 }
 
-/** How many brokers the trader has connected; null until the list has loaded (or failed). */
-export function useBrokerCount(on: boolean): number | null {
-  const [n, setN] = useState<number | null>(() => (on && cache ? cache.accs.length : null));
-  useEffect(() => {
-    if (!on) return;
-    let live = true;
-    if (cache && Date.now() - cache.at < FRESH_MS) setN(cache.accs.length);
-    else fetchAccounts().then(l => { if (live) setN(l.length); }).catch(() => { /* unknown: show the page */ });
-    return () => { live = false; };
-  }, [on]);
-  return n;
-}
