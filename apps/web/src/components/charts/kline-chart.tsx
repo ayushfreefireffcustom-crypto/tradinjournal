@@ -45,6 +45,8 @@ export interface KlineChartHandle {
   /** PNG data URL of the chart with its overlays, or null. */
   snapshot: () => string | null;
   getBars: () => KLineData[];
+  /** Zoom so about `count` of the newest bars fill the plot (the 1D / 1M / 1Y range buttons). */
+  fitBars: (count: number) => void;
 }
 
 interface Props {
@@ -324,6 +326,15 @@ const KlineChart = forwardRef<KlineChartHandle, Props>(function KlineChart({ sym
       try { return chart.getConvertPictureUrl(true, 'png', readPal(containerRef.current).s1); } catch { return null; }
     },
     getBars: () => chartRef.current?.getDataList() ?? [],
+    fitBars: count => {
+      const chart = chartRef.current;
+      if (!chart || !containerRef.current) return;
+      const have = chart.getDataList().length;
+      const bars = Math.max(20, Math.min(count, have || count));
+      const plot = (chart.getSize('candle_pane', 'main')?.width ?? containerRef.current.clientWidth - 70) - drawState.current.right;
+      chart.setBarSpace(Math.max(1, Math.min(50, plot / bars)));
+      chart.scrollToRealTime();
+    },
     setPatterns: (list, selected = null) => {
       const changed = selected !== patternsRef.current.selected;
       patternsRef.current = { list, selected };
@@ -460,7 +471,9 @@ const KlineChart = forwardRef<KlineChartHandle, Props>(function KlineChart({ sym
         resizeObsRef.current = new ResizeObserver(() => {
           chart.resize();
           cancelAnimationFrame(raf);
-          raf = requestAnimationFrame(() => { drawLayers(); placeCountdown(); });
+          // A second pass a frame later: the overlay canvas keeps its old size after a big
+          // width change (a second chart opening, the side panel closing) until then.
+          raf = requestAnimationFrame(() => { chart.resize(); drawLayers(); placeCountdown(); });
         });
         resizeObsRef.current.observe(el);
       }

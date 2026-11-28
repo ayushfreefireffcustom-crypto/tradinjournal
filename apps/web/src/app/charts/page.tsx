@@ -1,7 +1,10 @@
 'use client';
 
-// Charts · "Your trades" (E). The klinecharts chart (indicators, drawings,
-// patterns, alerts, 1 / 2 / 4 layouts, live candles) with the layers only
+// Charts · "Your trades" (E). A chart workspace: one toolbar, the chart filling the
+// screen, drawing tools down the left, a side panel (watchlist, your trade and the risk
+// ruler, alerts, stats) on the right and a bottom bar with range buttons, the clock and
+// the replay / event-day panels. The klinecharts chart (indicators, drawings,
+// patterns, alerts, 1 / 2 / 4 layouts, live candles) carries the layers only
 // TRADElogs has: your trades and open position, journal notes on their bars,
 // the economic calendar with each release's price reaction, Trader Master
 // levels, a risk ruler sized from your real balance, estimated liquidation
@@ -10,11 +13,11 @@
 // missing it is hidden, never filled in.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { OverlayCreate } from 'klinecharts';
-import { ArrowsIn, ArrowsOut, Bell, Camera, CheckSquare, ClockCounterClockwise, Ruler, Square, SquaresFour } from '@phosphor-icons/react';
+import { ArrowsIn, ArrowsOut, Bell, CalendarBlank, Camera, CaretDown, ChartBar, CheckSquare, ClockCounterClockwise, Crosshair, ListBullets, Square, SquaresFour, Stack } from '@phosphor-icons/react';
 import AppShell from '@/components/app-shell';
 import { useAccounts } from '@/lib/use-accounts';
 import { api, type BrokerAccount } from '@/lib/api';
-import { MARKET_SYMBOL_NAMES, MARKET_TIMEFRAMES, marketApi, type Candle, type MarketTimeframe } from '@/lib/market-api';
+import { MARKET_TIMEFRAMES, marketApi, type Candle, type MarketTimeframe } from '@/lib/market-api';
 import { alertsApi, type CreateAlertBody } from '@/lib/alerts-api';
 import { useExchangeConnections } from '@/lib/use-exchange-connections';
 import { liquidationCoin, useAiLevels, useChartEvents, useChartTrades, useExchangeProtection, useExchangeSizing, useLiquidations, useUsdRate } from '@/lib/chart-context-api';
@@ -54,7 +57,10 @@ import '@/components/charts/charts-e.css';
 
 const DEFAULT_SYMBOLS = ['XAUUSD', 'BTCUSDT', 'ETHUSDT', 'EURUSD'];
 const LAYOUT_KEY = 'tradelogs.charts.layout';
-const LAYERS_KEY = 'tradelogs.charts.layers';
+// v2: the workspace starts clean (risk ruler off, volume on), so older saved choices aren't carried over.
+const LAYERS_KEY = 'tradelogs.charts.layers.v2';
+const SIDE_KEY = 'tradelogs.charts.side';
+const STRIP_KEY = 'tradelogs.charts.strip';
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `p${Math.random()}`);
 const TF_MS: Record<MarketTimeframe, number> = { '1m': 60e3, '5m': 300e3, '15m': 900e3, '30m': 1800e3, '1h': 3600e3, '4h': 14400e3, '1d': 86400e3, '1w': 604800e3, '1M': 2592000e3 };
 
@@ -66,8 +72,37 @@ const LAYOUTS: { n: number; label: string; icon: React.ReactNode }[] = [
 
 type LayerId = 'trades' | 'notes' | 'news' | 'ai' | 'ruler' | 'volume' | 'liq';
 type Layers = Record<LayerId, boolean>;
-const DEFAULT_LAYERS: Layers = { trades: true, notes: true, news: true, ai: true, ruler: true, volume: false, liq: false };
-const LAYER_LABEL: Record<LayerId, string> = { trades: 'Trades', notes: 'Notes', news: 'News', ai: 'AI levels', ruler: 'Ruler', volume: 'Volume', liq: 'Liquidations (est.)' };
+const DEFAULT_LAYERS: Layers = { trades: true, notes: true, news: true, ai: true, ruler: false, volume: true, liq: false };
+const LAYER_LABEL: Record<LayerId, string> = { trades: 'Your trades', notes: 'Journal notes', news: 'News events', ai: 'AI levels', ruler: 'Risk ruler', volume: 'Volume', liq: 'Liquidations (est.)' };
+
+/** The side panel's tabs (the icons down the right edge). */
+type SideTab = 'watch' | 'trade' | 'alerts' | 'stats';
+const SIDE_TABS: { id: SideTab; label: string; Icon: typeof ListBullets }[] = [
+  { id: 'watch', label: 'Watchlist', Icon: ListBullets },
+  { id: 'trade', label: 'Your trade and risk ruler', Icon: Crosshair },
+  { id: 'alerts', label: 'Alerts', Icon: Bell },
+  { id: 'stats', label: 'Stats and patterns', Icon: ChartBar },
+];
+/** Range buttons under the chart: each picks a timeframe and how many bars to fit. */
+const RANGES: { id: string; tf: MarketTimeframe; bars: number; title: string }[] = [
+  { id: '1D', tf: '5m', bars: 288, title: '1 day in 5-minute bars' },
+  { id: '5D', tf: '15m', bars: 480, title: '5 days in 15-minute bars' },
+  { id: '1M', tf: '1h', bars: 720, title: '1 month in 1-hour bars' },
+  { id: '3M', tf: '4h', bars: 540, title: '3 months in 4-hour bars' },
+  { id: '6M', tf: '1d', bars: 182, title: '6 months in daily bars' },
+  { id: '1Y', tf: '1d', bars: 365, title: '1 year in daily bars' },
+  { id: 'All', tf: '1w', bars: 600, title: 'Everything, in weekly bars' },
+];
+
+/** The time with its zone, ticking on its own so the page doesn't re-render each second. */
+function Clock() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  if (!now) return null;
+  const off = -now.getTimezoneOffset();
+  const zone = `UTC${off === 0 ? '' : `${off > 0 ? '+' : '−'}${Math.floor(Math.abs(off) / 60)}${Math.abs(off) % 60 ? `:${String(Math.abs(off) % 60).padStart(2, '0')}` : ''}`}`;
+  return <span className="tv-clock m" data-testid="chart-clock">{now.toLocaleTimeString('en-GB')} <small>({zone})</small></span>;
+}
 
 interface Plan { symbol: string; side: 'LONG' | 'SHORT'; entry: number | null; stop: number | null; target: number | null }
 
@@ -105,13 +140,13 @@ export default function ChartsPage() {
   const chartRefs = useRef<Map<string, KlineChartHandle>>(new Map());
   const cardRef = useRef<HTMLElement>(null);
   const layRef = useRef<HTMLDetailsElement>(null);
-  const layersRowRef = useScrollFade<HTMLDivElement>();
   const toolbarRef = useScrollFade<HTMLDivElement>();
   useEffect(() => {
+    // The toolbar's menus (layers, layout) close on Escape or a click outside them.
     const close = (e: MouseEvent | KeyboardEvent) => {
-      const d = layRef.current;
-      if (!d?.open) return;
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !d.contains(e.target as Node)) d.open = false;
+      for (const d of document.querySelectorAll<HTMLDetailsElement>('details.tl-lay[open]')) {
+        if (e instanceof KeyboardEvent ? e.key === 'Escape' : !d.contains(e.target as Node)) d.open = false;
+      }
     };
     document.addEventListener('mousedown', close); document.addEventListener('keydown', close);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
@@ -129,6 +164,24 @@ export default function ChartsPage() {
   useEffect(() => { try { const raw = localStorage.getItem(LAYERS_KEY); if (raw) setLayers({ ...DEFAULT_LAYERS, ...(JSON.parse(raw) as Partial<Layers>) }); } catch { /* storage off */ } }, []);
   const toggleLayer = (id: LayerId) => setLayers(l => { const next = { ...l, [id]: !l[id] }; try { localStorage.setItem(LAYERS_KEY, JSON.stringify(next)); } catch { /* ignore */ } return next; });
 
+  // ── Workspace: side panel, bottom panel, trend strip (remembered on this device) ──
+  const [side, setSideRaw] = useState<SideTab | null>('watch');
+  const [dock, setDock] = useState<'replay' | 'events' | null>(null);
+  const [strip, setStrip] = useState(false);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem(SIDE_KEY);
+      if (v === 'none') setSideRaw(null); else if (v && SIDE_TABS.some(t => t.id === v)) setSideRaw(v as SideTab);
+      setStrip(localStorage.getItem(STRIP_KEY) === '1');
+    } catch { /* storage off */ }
+  }, []);
+  const setSide = (v: SideTab | null) => { setSideRaw(v); try { localStorage.setItem(SIDE_KEY, v ?? 'none'); } catch { /* ignore */ } };
+  const toggleStrip = () => setStrip(v => { try { localStorage.setItem(STRIP_KEY, v ? '0' : '1'); } catch { /* ignore */ } return !v; });
+  // The risk ruler's numbers live in the side panel: turning it on opens them.
+  const toggleRuler = () => { if (!layers.ruler) setSide('trade'); toggleLayer('ruler'); };
+  const [range, setRange] = useState<string | null>(null);
+  const pendingFit = useRef<{ id: string; bars: number } | null>(null);
+
   // ── Bars and live price of the active pane ──
   // Bars per pane (key = pane + symbol + timeframe + type), so panes don't overwrite each other.
   const [bars, setBars] = useState<Record<string, Candle[]>>({});
@@ -142,6 +195,8 @@ export default function ChartsPage() {
   panesRef.current = panes;
   const paneKey = (id: string) => { const p = panesRef.current.find(x => x.id === id); return p ? { p, key: `${id}:${p.symbol}:${p.tf}:${p.chartType ?? 'candles'}` } : null; };
   const onBars = useCallback((id: string, list: Candle[]) => {
+    const fit = pendingFit.current;
+    if (fit && fit.id === id && list.length) { pendingFit.current = null; requestAnimationFrame(() => chartRefs.current.get(id)?.fitBars(fit.bars)); }
     const k = paneKey(id);
     if (k) setBars(prev => {
       const live = new Set(panesRef.current.map(p => p.id));
@@ -319,7 +374,7 @@ export default function ChartsPage() {
       } catch { return false; }
     }
   };
-  const setSide = (side: 'LONG' | 'SHORT') => setPlan(p => {
+  const setSide2 = (side: 'LONG' | 'SHORT') => setPlan(p => {
     if (p.side === side || p.entry == null) return { ...p, side };
     const mirror = (v: number | null) => (v == null ? null : roundTo(p.entry! * 2 - v, dec));
     return { ...p, side, stop: mirror(p.stop), target: mirror(p.target) };
@@ -357,7 +412,7 @@ export default function ChartsPage() {
     chartRefs.current.get(activeId)?.setPatterns(list, selectedPattern);
     patternsOnPane.current = activeId;
   }, [patternsOn, timeBased, pat, patKey, activeId, selectedPattern]);
-  const togglePatterns = () => setPatternsOn(v => { try { localStorage.setItem('tradelogs.charts.patterns', v ? '0' : '1'); } catch { /* ignore */ } return !v; });
+  const togglePatterns = () => { if (!patternsOn) setSide('stats'); setPatternsOn(v => { try { localStorage.setItem('tradelogs.charts.patterns', v ? '0' : '1'); } catch { /* ignore */ } return !v; }); };
 
   // ── Chart size (room on the right for the ruler and upcoming events) ──
   const [bodyW, setBodyW] = useState(0);
@@ -585,6 +640,15 @@ export default function ChartsPage() {
   useEffect(() => { if (restored.current) { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(panes)); } catch { /* ignore */ } } }, [panes]);
 
   const patchActive = (patch: Partial<Pane>) => setPanes(prev => prev.map(p => (p.id === activeId ? { ...p, ...patch } : p)));
+  // A timeframe picked by hand leaves the range buttons unselected.
+  const pickTf = (tf: MarketTimeframe) => { setRange(null); pendingFit.current = null; patchActive({ tf }); };
+  const pickRange = (r: (typeof RANGES)[number]) => {
+    setRange(r.id);
+    if (active.tf === r.tf) { pendingFit.current = null; activeChart()?.fitBars(r.bars); return; }
+    // The new bars load first; onBars then zooms to the range.
+    pendingFit.current = { id: activeId, bars: r.bars };
+    patchActive({ tf: r.tf });
+  };
   const setLayout = (n: number) => {
     setPanes(prev => {
       if (n === prev.length) return prev;
@@ -629,7 +693,6 @@ export default function ChartsPage() {
   };
   useEffect(() => { if (!full) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setFull(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [full]);
 
-  const subtitle = now ? new Date(now).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }).replace(',', ' ·').replace(/,/, '') : '';
   const layerIds: LayerId[] = ['trades', 'notes', 'news', 'ai', 'ruler', 'volume', ...(crypto ? (['liq'] as LayerId[]) : [])];
   const closedOnSymbol = symTrades.filter(t => t.status === 'CLOSED').length;
   const venue = openTrade ? (openTrade.source === 'mt5' ? 'MT5' : connections.find(c => c.id === openTrade.connectionId)?.label ?? 'Exchange') : null;
@@ -644,102 +707,144 @@ export default function ChartsPage() {
       : liq.status === 'loading' && !liq.data ? <span className="tl-float-chip" role="status">Loading liquidation estimate…</span> : null
   ) : null;
 
-  return (
-    <AppShell legacy={false} accounts={accounts} selectedAccount={selected} onSelectAccount={(a: BrokerAccount) => select(a)}
-      pageTitle="Charts" pageSubtitle={subtitle}
-      actions={<div className="tl-search"><SymbolSearch value={symbol} onSelect={s => patchActive({ symbol: s })} /></div>}>
-      <div className="tl-page" data-testid="charts-page">
-        <MtfStrip symbol={symbol} active={active.tf} onPick={tf => patchActive({ tf })} />
+  const layerRow = (key: string, label: string, on: boolean, toggle: () => void, opts: { disabled?: boolean; testId?: string } = {}) => (
+    <button key={key} type="button" role="menuitemcheckbox" aria-checked={on} className={on ? 'on' : ''} onClick={toggle} disabled={opts.disabled} data-testid={opts.testId}>
+      {on ? <CheckSquare size={15} weight="fill" aria-hidden /> : <Square size={15} aria-hidden />}{label}
+    </button>
+  );
+  const sideTitle = side ? SIDE_TABS.find(t => t.id === side)!.label : '';
 
-        <div className="tl-cw">
-          <section ref={cardRef} className={`tl-card tl-chart ${full ? 'is-full' : ''}`} aria-label={`${symbol} chart`}>
-            <header className="tl-wh tl-chart-hd">
-              <h2 data-testid="chart-symbol">{symbol}</h2>
-              <WatchStar symbol={symbol} size="md" />
-              {MARKET_SYMBOL_NAMES[symbol] && <span className="tl-st">· {MARKET_SYMBOL_NAMES[symbol]}</span>}
-              {price != null && <span className="tl-n14" data-testid="chart-price">{fmtQuote(price)}</span>}
-              {chg != null && <span className={`tl-chg ${chg < 0 ? 'neg' : 'pos'}`}>{fmtChg(chg)}</span>}
-              <div ref={layersRowRef} className="tl-r tl-layers" role="group" aria-label="Chart layers">
-                {layerIds.map(id => (
-                  <button key={id} type="button" className={`tl-chip ${layers[id] ? 'on' : 'off'}`} aria-pressed={layers[id]} onClick={() => toggleLayer(id)} data-testid={`layer-${id}`} disabled={!timeBased && id !== 'volume'}>
-                    {layers[id] ? <CheckSquare size={12} aria-hidden /> : <Square size={12} aria-hidden />}{LAYER_LABEL[id]}
-                  </button>
-                ))}
-                {timeBased && (
-                  <button type="button" className={`tl-chip ${patternsOn ? 'on' : 'off'}`} aria-pressed={patternsOn} onClick={togglePatterns} data-testid="patterns-toggle">
-                    {patternsOn ? <CheckSquare size={12} aria-hidden /> : <Square size={12} aria-hidden />}Patterns
-                  </button>
-                )}
+  return (
+    <AppShell legacy={false} accounts={accounts} selectedAccount={selected} onSelectAccount={(a: BrokerAccount) => select(a)} pageTitle="Charts">
+      <div className="tl-page tv" data-testid="charts-page">
+        {strip && <MtfStrip symbol={symbol} active={active.tf} onPick={pickTf} />}
+
+        <section ref={cardRef} className={`tl-card tl-chart tv-ws${full ? ' is-full' : ''}${side ? '' : ' no-side'}${dock ? ' has-dock' : ''}`} aria-label={`${symbol} chart`}>
+          {/* One toolbar: symbol, timeframe, chart type, indicators, alert, layers · layout, picture, full screen. */}
+          <div ref={toolbarRef} className="tl-ctb tv-top" role="toolbar" aria-label="Chart tools">
+            <div className="tl-search tv-sym"><SymbolSearch value={symbol} onSelect={s => patchActive({ symbol: s })} /></div>
+            <WatchStar symbol={symbol} size="md" />
+            <span className="tv-quote" aria-live="off">
+              <span className="sr-only" data-testid="chart-symbol">{symbol}</span>
+              {price != null && <b className="m" data-testid="chart-price">{fmtQuote(price)}</b>}
+              {chg != null && <span className={`m ${chg < 0 ? 'neg' : 'pos'}`}>{fmtChg(chg)}</span>}
+            </span>
+            <span className="tl-sep" aria-hidden />
+            <TimeframeBar value={active.tf} onChange={pickTf} />
+            <span className="tl-sep" aria-hidden />
+            <ChartTypeMenu value={{ type: active.chartType ?? 'candles', size: active.size, reversal: active.reversal }} onChange={v => patchActive({ chartType: v.type, size: v.size, reversal: v.reversal })} />
+            {timeBased && <IndicatorMenu onAdd={name => activeChart()?.createIndicator(name)} onClear={() => activeChart()?.removeIndicators()} />}
+            <button type="button" className="tl-ib" onClick={openAlert} data-testid="add-alert" aria-label={`New price alert for ${symbol}`}><Bell size={16} aria-hidden /><span className="tl-ibl">Alert</span></button>
+            <details className="tl-lay tv-layers">
+              <summary className="tl-ib" title="What the chart shows" aria-label="Layers" data-testid="layers-menu"><Stack size={16} aria-hidden /><span className="tl-ibl">Layers</span><CaretDown size={11} aria-hidden /></summary>
+              <div className="tl-lay-pop" role="menu" aria-label="Layers">
+                {layerIds.map(id => layerRow(id, LAYER_LABEL[id], layers[id], id === 'ruler' ? toggleRuler : () => toggleLayer(id), { disabled: !timeBased && id !== 'volume', testId: `layer-${id}` }))}
+                {timeBased && layerRow('patterns', 'Chart patterns', patternsOn, togglePatterns, { testId: 'patterns-toggle' })}
+                <i aria-hidden />
+                {layerRow('strip', 'Trend across timeframes', strip, toggleStrip, { testId: 'strip-toggle' })}
               </div>
-            </header>
-            <div ref={toolbarRef} className="tl-ctb" role="toolbar" aria-label="Chart tools">
-              <TimeframeBar value={active.tf} onChange={tf => patchActive({ tf })} />
-              <span className="tl-sep" aria-hidden />
-              <ChartTypeMenu value={{ type: active.chartType ?? 'candles', size: active.size, reversal: active.reversal }} onChange={v => patchActive({ chartType: v.type, size: v.size, reversal: v.reversal })} />
-              {timeBased && <IndicatorMenu onAdd={name => activeChart()?.createIndicator(name)} onClear={() => activeChart()?.removeIndicators()} />}
-              <button type="button" className="tl-ib" aria-label="Replay your trades" title="Replay your trades" onClick={() => document.getElementById('tl-replay')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><ClockCounterClockwise size={16} aria-hidden /><span className="tl-ibl">Replay</span></button>
-              <button type="button" className="tl-ib" onClick={openAlert} data-testid="add-alert" aria-label={`New price alert for ${symbol}`}><Bell size={16} aria-hidden /><span className="tl-ibl">Alert</span></button>
-              {timeBased && <button type="button" className={`tl-ib ${layers.ruler ? 'on' : ''}`} aria-pressed={layers.ruler} onClick={() => toggleLayer('ruler')} aria-label="Risk ruler" title="Risk ruler"><Ruler size={16} aria-hidden /><span className="tl-ibl">Risk ruler</span></button>}
-              <span className="tl-sp" />
-              <details className="tl-lay" ref={layRef}>
-                <summary className="tl-ib tl-ico" title="Layout" aria-label={`Layout: ${panes.length} chart${panes.length === 1 ? '' : 's'}`} data-testid="layout-menu"><SquaresFour size={16} /></summary>
-                <div className="tl-lay-pop" role="group" aria-label="Layout">
-                  {LAYOUTS.map(l => <button key={l.n} type="button" aria-pressed={panes.length === l.n} onClick={() => { setLayout(l.n); if (layRef.current) layRef.current.open = false; }} data-testid={`layout-${l.n}`}>{l.icon}{l.label}</button>)}
-                </div>
-              </details>
-              {timeBased && <button type="button" className="tl-ib tl-ico" onClick={snapshot} title="Save a picture of the chart" aria-label="Save a picture of the chart"><Camera size={16} /></button>}
-              <button type="button" className="tl-ib tl-ico" onClick={() => void toggleFull()} title={full ? 'Exit full screen' : 'Full screen'} aria-label={full ? 'Exit full screen' : 'Full screen'} data-testid="fullscreen">{full ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />}</button>
-            </div>
-            {(aiChip || liqChip) && <div className="tl-floats">{aiChip}{liqChip}</div>}
-            {!timeBased && <p className="tl-ct-note">Renko, Kagi and P&amp;F ignore time, so indicators, drawings and your-trades layers are off.</p>}
-            <div className={`tl-cbx ${timeBased ? '' : 'no-rail'}`}>
+            </details>
+            <span className="tl-sp" />
+            <details className="tl-lay" ref={layRef}>
+              <summary className="tl-ib tl-ico" title="Layout" aria-label={`Layout: ${panes.length} chart${panes.length === 1 ? '' : 's'}`} data-testid="layout-menu"><SquaresFour size={16} /></summary>
+              <div className="tl-lay-pop" role="group" aria-label="Layout">
+                {LAYOUTS.map(l => <button key={l.n} type="button" aria-pressed={panes.length === l.n} onClick={() => { setLayout(l.n); if (layRef.current) layRef.current.open = false; }} data-testid={`layout-${l.n}`}>{l.icon}{l.label}</button>)}
+              </div>
+            </details>
+            {timeBased && <button type="button" className="tl-ib tl-ico" onClick={snapshot} title="Save a picture of the chart" aria-label="Save a picture of the chart"><Camera size={16} /></button>}
+            <button type="button" className="tl-ib tl-ico" onClick={() => void toggleFull()} title={full ? 'Exit full screen' : 'Full screen'} aria-label={full ? 'Exit full screen' : 'Full screen'} data-testid="fullscreen">{full ? <ArrowsIn size={16} /> : <ArrowsOut size={16} />}</button>
+          </div>
+          {!timeBased && <p className="tl-ct-note">Renko, Kagi and P&amp;F ignore time, so indicators, drawings and your-trades layers are off.</p>}
+
+          <div className="tv-mid">
+            <div className={`tl-cbx tv-cbx ${timeBased ? '' : 'no-rail'}`}>
               {timeBased && (
-                <DrawingRail ruler={layers.ruler} onRuler={() => toggleLayer('ruler')}
+                <DrawingRail ruler={layers.ruler} onRuler={toggleRuler}
                   onDraw={n => activeChart()?.createOverlay(n)} onClear={() => activeChart()?.removeOverlays()}
                   onMagnet={on => activeChart()?.setMagnet(on)} onLock={on => activeChart()?.setDrawingsLocked(on)} onHide={h => activeChart()?.setDrawingsVisible(!h)} />
               )}
               <div ref={bodyRef} className={`tl-cbody n${panes.length}`}>
+                {(aiChip || liqChip) && <div className="tl-floats">{aiChip}{liqChip}</div>}
                 <LayoutGrid panes={panes} activeId={activeId} onActivate={setActiveId} onClose={closePane} registerRef={registerRef}
                   onBars={onBars} onLive={onLive} onQuote={onQuote} pro />
                 {timeBased && barsLoaded && !curBars.length && <div className="tl-chart-empty" role="status" data-testid="chart-empty">No {active.tf} candles for {symbol} right now. Try another timeframe.</div>}
               </div>
             </div>
-          </section>
 
-          <div className="tl-col">
-            <OpenTradeCard symbol={symbol} trade={openTrade} loading={tradesLoading} error={tr.error} venue={venue}
-              price={price} pnl={openPnl} ccy={openTrade?.source === 'exchange' ? 'USD' : acctCcy} stop={openStop}
-              stopSource={openTrade && openStop == null && openTrade.source === 'exchange' ? 'No stop order on the exchange for this position.' : null}
-              worstMove={excursion?.worstMove ?? null} decimals={dec} pointValue={openTrade ? tradePv(openTrade) : null} coach={coach} note={openNote} closedCount={closedOnSymbol} />
-            {timeBased && (
-              <RiskRuler symbol={symbol} side={plan.side} onSide={setSide} entry={planOk ? plan.entry : null} stop={planOk ? plan.stop : null} target={planOk ? plan.target : null}
-                onLevels={v => setPlan(p => ({ ...p, ...v }))} risk={risk} onRisk={setRisk} balance={balance} sizing={rulerProblem ? null : sizing} problem={rulerProblem}
-                unit={unit} lotDecimals={lotDecimals} basis={basis} dayRisk={dayRisk} nextEvent={nextEvent}
-                alert={alertState.key === alertKey ? alertState : { state: 'idle' }} onAlert={() => void alertAtEntry()}
-                save={saveState.key === planKey ? saveState : { state: 'idle' }} onSave={() => void savePlan()} onCopy={copyLevels} decimals={dec} />
+            {side && (
+              <aside className="tv-side" aria-label={sideTitle} data-testid={`side-${side}`}>
+                {side === 'watch' && <Watchlist activeSymbol={symbol} onPick={s => patchActive({ symbol: s })} />}
+                {side === 'trade' && (
+                  <>
+                    <OpenTradeCard symbol={symbol} trade={openTrade} loading={tradesLoading} error={tr.error} venue={venue}
+                      price={price} pnl={openPnl} ccy={openTrade?.source === 'exchange' ? 'USD' : acctCcy} stop={openStop}
+                      stopSource={openTrade && openStop == null && openTrade.source === 'exchange' ? 'No stop order on the exchange for this position.' : null}
+                      worstMove={excursion?.worstMove ?? null} decimals={dec} pointValue={openTrade ? tradePv(openTrade) : null} coach={coach} note={openNote} closedCount={closedOnSymbol} />
+                    {timeBased && !layers.ruler && (
+                      <div className="tv-off">
+                        <p>Size a trade from your real balance: drag entry, stop and target on the chart.</p>
+                        <button type="button" className="x-btn x-btn--hi x-btn--sm" onClick={toggleRuler} data-testid="ruler-on">Turn on the risk ruler</button>
+                      </div>
+                    )}
+                    {timeBased && layers.ruler && (
+                      <RiskRuler symbol={symbol} side={plan.side} onSide={setSide2} entry={planOk ? plan.entry : null} stop={planOk ? plan.stop : null} target={planOk ? plan.target : null}
+                        onLevels={v => setPlan(p => ({ ...p, ...v }))} risk={risk} onRisk={setRisk} balance={balance} sizing={rulerProblem ? null : sizing} problem={rulerProblem}
+                        unit={unit} lotDecimals={lotDecimals} basis={basis} dayRisk={dayRisk} nextEvent={nextEvent}
+                        alert={alertState.key === alertKey ? alertState : { state: 'idle' }} onAlert={() => void alertAtEntry()}
+                        save={saveState.key === planKey ? saveState : { state: 'idle' }} onSave={() => void savePlan()} onCopy={copyLevels} decimals={dec} />
+                    )}
+                  </>
+                )}
+                {side === 'alerts' && <AlertsPanel activeSymbol={symbol} reloadToken={alertsReload} onNew={openAlert} />}
+                {side === 'stats' && (
+                  <>
+                    <StatsPanel symbol={symbol} />
+                    {patternsOn && timeBased && (
+                      <PatternsPanel symbol={symbol} tf={active.tf} selected={selectedPattern} onSelect={setSelectedPattern}
+                        state={pat.key === patKey ? pat : { data: null, error: null, loading: true }}
+                        unsupported={patternTfOk ? undefined : `Patterns work on ${PATTERN_TFS.join(', ')} charts.`} />
+                    )}
+                  </>
+                )}
+              </aside>
             )}
-          </div>
-        </div>
 
-        <div className="tl-g">
-          <div id="tl-replay" className="tl-s2">
-            <ReplayPanel symbol={symbol} trades={symTrades} decimals={dec} ccy={openTrade?.source === 'exchange' || usesExchange ? 'USD' : acctCcy} pointValue={symTrades.some(t => t.source === 'mt5') ? mt5Pv : 1} loading={tradesLoading} error={tr.status === 'error' ? tr.error : null} />
+            <nav className="tv-rr" aria-label="Side panel">
+              {SIDE_TABS.map(({ id, label, Icon }) => (
+                <button key={id} type="button" className={side === id ? 'on' : ''} aria-pressed={side === id} aria-label={label} title={side === id ? `Hide ${label.toLowerCase()}` : label}
+                  onClick={() => setSide(side === id ? null : id)} data-testid={`side-tab-${id}`}>
+                  <Icon size={18} aria-hidden />
+                  {id === 'trade' && openTrade && <i className="tv-dot" aria-hidden />}
+                </button>
+              ))}
+            </nav>
           </div>
-          <EventDays kind={review?.kind ?? null} stats={dayStats} scope={reviewScope === symTrades ? `${symbol} trades` : 'trades, all symbols'} ccy={acctCcy}
-            loading={ev.status === 'loading' || tradesLoading} unitKnown={false}
-            error={ev.status === 'error' ? 'The calendar didn’t load, so event days can’t be matched right now.' : tr.status === 'error' ? `Your trades didn’t load: ${tr.error}` : null} />
-        </div>
 
-        <div className="tl-more">
-          {patternsOn && timeBased && (
-            <PatternsPanel symbol={symbol} tf={active.tf} selected={selectedPattern} onSelect={setSelectedPattern}
-              state={pat.key === patKey ? pat : { data: null, error: null, loading: true }}
-              unsupported={patternTfOk ? undefined : `Patterns work on ${PATTERN_TFS.join(', ')} charts.`} />
+          {dock && (
+            <div className="tv-dock" data-testid={`dock-${dock}`}>
+              {dock === 'replay' && (
+                <ReplayPanel symbol={symbol} trades={symTrades} decimals={dec} ccy={openTrade?.source === 'exchange' || usesExchange ? 'USD' : acctCcy} pointValue={symTrades.some(t => t.source === 'mt5') ? mt5Pv : 1} loading={tradesLoading} error={tr.status === 'error' ? tr.error : null} />
+              )}
+              {dock === 'events' && (
+                <EventDays kind={review?.kind ?? null} stats={dayStats} scope={reviewScope === symTrades ? `${symbol} trades` : 'trades, all symbols'} ccy={acctCcy}
+                  loading={ev.status === 'loading' || tradesLoading} unitKnown={false}
+                  error={ev.status === 'error' ? 'The calendar didn’t load, so event days can’t be matched right now.' : tr.status === 'error' ? `Your trades didn’t load: ${tr.error}` : null} />
+              )}
+            </div>
           )}
-          <Watchlist activeSymbol={symbol} onPick={s => patchActive({ symbol: s })} />
-          <AlertsPanel activeSymbol={symbol} reloadToken={alertsReload} onNew={openAlert} />
-          <StatsPanel symbol={symbol} />
-        </div>
+
+          {/* Bottom bar: how much history to show, the two panels that open above it, and the time. */}
+          <div className="tv-bot">
+            <div className="tv-ranges" role="group" aria-label="Range">
+              {RANGES.map(r => <button key={r.id} type="button" className="m" aria-pressed={range === r.id} title={r.title} onClick={() => pickRange(r)} disabled={!timeBased} data-testid={`range-${r.id}`}>{r.id}</button>)}
+            </div>
+            <span className="tl-sep" aria-hidden />
+            <button type="button" className={`tv-tab ${dock === 'replay' ? 'on' : ''}`} aria-pressed={dock === 'replay'} onClick={() => setDock(d => (d === 'replay' ? null : 'replay'))} data-testid="dock-tab-replay"><ClockCounterClockwise size={14} aria-hidden />Replay trades</button>
+            <button type="button" className={`tv-tab ${dock === 'events' ? 'on' : ''}`} aria-pressed={dock === 'events'} onClick={() => setDock(d => (d === 'events' ? null : 'events'))} data-testid="dock-tab-events"><CalendarBlank size={14} aria-hidden />Event days</button>
+            <span className="tl-sp" />
+            <Clock />
+          </div>
+        </section>
       </div>
 
       {alertOpen && <AlertDialog symbol={symbol} currentPrice={alertPrice} onCreate={createAlert} onClose={() => setAlertOpen(false)} />}

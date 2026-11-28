@@ -375,3 +375,98 @@ button.tl-float-chip:hover { border-color: var(--dim); }
   .v6 .tl-page { --ch: max(280px, calc(100dvh - 90px)); }
 }
 .v6 .tl-more .mk-st > .st-state { flex: 1; justify-content: center; }
+
+/* ── Workspace (28 Nov 2026) ─────────────────────────────────────────────────
+   The page is one panel that fills the window: a single toolbar, the chart with
+   the drawing tools down its left, a side panel and its icon rail on the right,
+   and a bottom bar (range, the replay / event-day panels, the clock). */
+.v6 .tl-page.tv { gap: 10px; --wsh: max(520px, calc(100dvh - 108px)); margin-bottom: -26px; }
+.v6 .tv-ws { height: var(--wsh); display: flex; flex-direction: column; overflow: visible; }
+.v6 .tv-ws .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.v6 .tv-top { flex: none; min-height: 46px; padding: 6px 8px; gap: 4px; border-radius: 12px 12px 0 0; }
+.v6 .tv-top .tv-sym { width: 172px; flex: none; }
+/* One row down to laptop widths: labels stay on wide screens only. */
+@media (max-width: 1560px) and (min-width: 761px) { .v6 .tv-top .tl-ibl { display: none; } }
+.v6 .tv-top .tv-sym :is(input, .x-input, button) { height: 32px; }
+.v6 .tv-quote { display: inline-flex; align-items: baseline; gap: 8px; margin: 0 4px; font-size: var(--t2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v6 .tv-quote b { font-size: var(--t3); font-weight: 700; color: var(--tx); }
+.v6 .tv-layers .tl-lay-pop { min-width: 230px; }
+.v6 .tv-layers .tl-lay-pop button { width: 100%; }
+.v6 .tv-layers .tl-lay-pop button.on { color: var(--tx); }
+.v6 .tv-layers .tl-lay-pop button.on svg { color: var(--g-tx); }
+.v6 .tv-layers .tl-lay-pop button:disabled { opacity: .45; cursor: default; }
+.v6 .tv-layers .tl-lay-pop > i { display: block; height: 1px; margin: 4px 6px; background: var(--line); }
+.v6 .tv-layers > summary { gap: 6px; }
+
+.v6 .tv-mid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 316px 44px; }
+.v6 .tv-ws.no-side .tv-mid { grid-template-columns: minmax(0, 1fr) 44px; }
+.v6 .tv-ws .tv-cbx { border-radius: 0; min-height: 0; height: 100%; }
+.v6 .tv-ws .tl-cbody { height: 100%; min-height: 0; }
+.v6 .tv-ws .tl-cbody.n2, .v6 .tv-ws .tl-cbody.n4 { --rail-h: 100%; }
+.v6 .tv-ws .tl-rail { max-height: none; }
+/* Status chips float over the chart's top-left instead of taking a row. */
+.v6 .tv-ws .tl-floats { position: absolute; z-index: 3; left: 12px; top: 34px; padding: 0; border: 0; pointer-events: none; }
+.v6 .tv-ws .tl-floats > * { pointer-events: auto; background: var(--s1); }
+
+.v6 .tv-side { min-width: 0; min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--s1); scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.v6 .tv-side > :is(.tl-card, .x-card, section, div) { border: 0; border-radius: 0; background: none; box-shadow: none; }
+.v6 .tv-side > * + * { border-top: 1px solid var(--line) !important; }
+.v6 .tv-side .mk-side { padding: 12px 8px 10px 12px; }
+.v6 .tv-side .mk-wl { padding-top: 7px; padding-bottom: 7px; }
+.v6 .tv-off { padding: 16px 14px 18px; display: grid; gap: 12px; justify-items: start; }
+.v6 .tv-off p { margin: 0; font-size: var(--t2); line-height: 1.5; color: var(--mut); }
+
+.v6 .tv-rr { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-left: 1px solid var(--line); background: var(--s1); }
+.v6 .tv-rr button { position: relative; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--mut); cursor: pointer; }
+.v6 .tv-rr button:hover { color: var(--tx); background: var(--s2); }
+.v6 .tv-rr button.on { color: var(--tx); background: var(--s3); }
+.v6 .tv-rr button:focus-visible, .v6 .tv-bot button:focus-visible { outline: 2px solid var(--g); outline-offset: 1px; }
+.v6 .tv-dot { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--g); box-shadow: 0 0 0 2px var(--s1); }
+
+.v6 .tv-dock { position: relative; flex: none; height: min(320px, 40%); overflow: auto; border-top: 1px solid var(--line); scrollbar-width: thin; }
+.v6 .tv-dock > :is(.tl-card, .x-card, section) { border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+.v6 .tv-bot { flex: none; display: flex; align-items: center; gap: 4px; min-height: 38px; padding: 0 10px 0 8px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; font-size: var(--t2); color: var(--mut); min-width: 0; }
+.v6 .tv-ranges { display: inline-flex; gap: 1px; }
+.v6 .tv-ranges button, .v6 .tv-tab { height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--mut); font: 500 var(--t2)/1 var(--sans); cursor: pointer; white-space: nowrap; }
+.v6 .tv-ranges button { font-variant-numeric: tabular-nums; }
+.v6 .tv-ranges button:hover, .v6 .tv-tab:hover { color: var(--tx); background: var(--s2); }
+.v6 .tv-ranges button[aria-pressed=true], .v6 .tv-tab.on { color: var(--tx); background: var(--s3); }
+.v6 .tv-ranges button:disabled { opacity: .45; cursor: default; }
+.v6 .tv-tab { display: inline-flex; align-items: center; gap: 6px; }
+.v6 .tv-clock { white-space: nowrap; color: var(--tx); font-variant-numeric: tabular-nums; }
+.v6 .tv-clock small { font-size: inherit; color: var(--mut); }
+
+.v6 .tv-ws.is-full { height: auto; }
+.v6 .tv-ws.is-full .tv-top { border-radius: 0; }
+.v6 .tv-ws:fullscreen { height: 100%; }
+
+/* Laptops: a slimmer side panel. */
+@media (max-width: 1280px) {
+  .v6 .tv-mid { grid-template-columns: minmax(0, 1fr) 288px 44px; }
+  .v6 .tv-top .tv-sym { width: 160px; }
+}
+/* Tablets and phones: the chart on top at a fixed height, the side panel under it with its tabs in a row. */
+@media (max-width: 980px) {
+  .v6 .tl-page.tv { --wsh: auto; margin-bottom: 0; }
+  .v6 .tv-ws { height: auto; }
+  /* The range bar stays right under the chart; the panel's tabs and the panel follow. */
+  .v6 .tv-mid, .v6 .tv-ws.no-side .tv-mid { display: contents; }
+  .v6 .tv-ws .tv-cbx { height: auto; order: 1; }
+  .v6 .tv-ws .tl-cbody { height: clamp(380px, 62dvh, 620px); }
+  .v6 .tv-bot { order: 2; overflow-x: auto; scrollbar-width: none; border-radius: 0; }
+  .v6 .tv-dock { order: 3; height: auto; max-height: 70dvh; }
+  .v6 .tv-rr { order: 4; flex-direction: row; justify-content: flex-start; padding: 6px 8px; border-left: 0; border-top: 1px solid var(--line); gap: 4px; }
+  .v6 .tv-rr button { width: 44px; height: 36px; }
+  .v6 .tv-side { order: 5; border-left: 0; border-top: 1px solid var(--line); max-height: none; overflow: visible; border-radius: 0 0 12px 12px; }
+  .v6 .tv-ws.no-side .tv-rr { border-radius: 0 0 12px 12px; }
+  .v6 .tv-bot::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 760px) {
+  .v6 .tv-top { border-radius: 12px 12px 0 0; }
+  .v6 .tv-top .tv-sym { width: 150px; }
+  .v6 .tv-quote { display: none; }
+  .v6 .tv-clock small { display: none; }
+  .v6 .tv-ws .tl-floats { top: 8px; }
+}
