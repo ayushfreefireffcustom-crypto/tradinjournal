@@ -8,18 +8,35 @@
 //   unconfirmed    — linked to a partner, but Elefin hasn't confirmed them yet (a code typed
 //                    after the preview ended, or no answer within the grace period).
 // The preview pill opens the same popup early (closable then).
-// Drawn like the Partner access page: one small honest window of where they stand, with a
-// dark bar at the bottom; heavy short headline, black pill buttons. No icon circles, no glow.
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowUpRight, Check, LockSimpleOpen, X } from '@phosphor-icons/react';
+// One centred card, tinted by where they stand (green: in; amber: waiting or a preview
+// running out; red: locked): the TRADElogs mark with a status badge, a short headline, and
+// the three steps to get in as a rolling list (partner, Elefin, TRADElogs) with the
+// current one lit and its ring live: counting down the preview, spinning while Elefin is
+// asked, full when settled. Two buttons at the bottom.
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { ArrowUpRight, Check, Handshake, Hourglass, LockSimple, LockSimpleOpen, ShieldCheck, ShieldWarning, X } from '@phosphor-icons/react';
 import { accessApi, type AccessGate as Gate, type AccessStatusDto } from '@/lib/access-api';
 import { ibApi } from '@/lib/ib-api';
-import { Cursor, Win } from '@/components/v6/account/access-art';
-import '@/styles/v6/access.css';
+import LogoMark from '@/components/logo-mark';
 import '@/styles/v6/gate.css';
 
+type Tone = 'ok' | 'warn' | 'bad';
 type RowState = 'done' | 'bad' | 'now' | 'todo';
-interface Row { key: string; title: ReactNode; sub: ReactNode; state: RowState; value?: ReactNode }
+type RingKind = 'count' | 'spin' | 'full' | 'none';
+interface Row { key: string; icon: ReactNode; label: ReactNode; value: ReactNode; state: RowState; ring: RingKind; frac?: number }
+
+/** The ring at the end of a row: a countdown, a spinner, or a settled full circle. */
+function Ring({ kind, frac = 1, state }: { kind: RingKind; frac?: number; state: RowState }) {
+  const r = 11, c = 2 * Math.PI * r;
+  const off = kind === 'count' ? c * (1 - Math.max(0, Math.min(1, frac))) : kind === 'spin' ? c * 0.7 : kind === 'full' ? 0 : c;
+  return (
+    <span className={`ag-ring is-${kind} s-${state}`} aria-hidden>
+      <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r={r} className="ag-ring-t" /><circle cx="15" cy="15" r={r} className="ag-ring-v" style={{ strokeDasharray: c, strokeDashoffset: off } as CSSProperties} /></svg>
+      {state === 'done' && <Check size={12} weight="bold" />}
+      {state === 'bad' && kind === 'full' && <X size={11} weight="bold" />}
+    </span>
+  );
+}
 type Done = { via: 'elefin' | 'code' | 'background'; status: AccessStatusDto | null };
 type Note = { tone: 'mut' | 'bad' | 'ok'; text: ReactNode } | null;
 
@@ -125,142 +142,112 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
     onClose();
   }
 
-  // ── What the window shows ──
-  const openChip = url
-    ? <span className="axbtn is-hover ag-open">Open<ArrowUpRight size={11} weight="bold" />{!opened && <Cursor className="ag-cur" />}</span>
-    : null;
-  const notFound = <span className="axchip ag-chip-bad">Not found</span>;
-  let rows: Row[];
-  if (finished) {
-    rows = [
-      { key: 'p', title: partner ? `Linked to ${partner.name}` : 'Elefin account under TRADElogs', sub: partner?.code ? `Code ${partner.code}` : 'Found by Elefin', state: 'done' },
-      { key: 'e', title: 'Under our IB at Elefin', sub: email, state: finished.via === 'code' ? 'now' : 'done', value: finished.via === 'code' ? <span className="axchip">Checking</span> : <span className="axchip ok"><Check size={11} weight="bold" />Listed</span> },
-      { key: 'u', title: 'TRADElogs unlocked', sub: 'Journal, analytics, calendar, coach', state: 'done' },
-    ];
-  } else if (reason === 'on_hold') {
-    rows = [
-      { key: 'p', title: `Linked to ${partner?.name ?? 'your partner'}`, sub: partner?.code ? `Code ${partner.code}` : '', state: 'done' },
-      { key: 'e', title: 'Under our IB at Elefin', sub: email, state: 'done' },
-      { key: 'a', title: 'Active at Elefin', sub: 'Suspended or inactive right now', state: 'bad', value: <span className="axchip ag-chip-bad">On hold</span> },
-    ];
-  } else if (reason === 'unconfirmed') {
-    rows = [
-      { key: 'p', title: `Linked to ${partner?.name ?? 'your partner'}`, sub: partner?.code ? `Code ${partner.code}` : '', state: 'done' },
-      { key: 'e', title: 'Under our IB at Elefin', sub: email, state: 'now', value: <span className="axchip">Not confirmed yet</span> },
-      { key: 'o', title: 'No Elefin account yet?', sub: 'Open it through our link, same email', state: 'todo', value: openChip },
-    ];
-  } else if (reason === 'not_under_ib') {
-    rows = [
-      { key: 'p', title: `Linked to ${partner?.name ?? 'your partner'}`, sub: partner?.code ? `Code ${partner.code}` : '', state: 'done' },
-      { key: 'e', title: 'Under our IB at Elefin', sub: email, state: 'bad', value: notFound },
-      { key: 'o', title: 'Open it through our link', sub: 'With this same email', state: 'now', value: openChip },
-    ];
-  } else {
-    rows = [
-      {
-        key: 'o', title: 'Elefin account under TRADElogs', state: 'now', value: openChip ?? (gate.checkedAt ? notFound : null),
-        sub: gate.checkedAt ? <span className="ag-miss">Not found for this email yet</span> : url ? 'Open it through our link' : 'Ask a TRADElogs partner for the link',
-      },
-      { key: 'e', title: 'Same email as here', sub: email, state: 'todo' },
-      { key: 'u', title: 'Unlocks by itself', sub: 'Usually minutes after you open it', state: 'todo' },
-    ];
-  }
+  // ── Tone, badge, rows ──
+  const tone: Tone = finished ? 'ok' : mode === 'preview' || reason === 'unconfirmed' || reason === 'on_hold' ? 'warn' : 'bad';
+  const badge = finished ? <ShieldCheck size={14} weight="fill" /> : mode === 'preview' ? <Hourglass size={13} weight="fill" /> : tone === 'warn' ? <ShieldWarning size={14} weight="fill" /> : <LockSimple size={13} weight="fill" />;
+  const total = Math.max(1, gate.previewMinutes) * 60_000;
+  const elefin: Pick<Row, 'value' | 'state' | 'ring'> = finished
+    ? finished.via === 'code' ? { value: 'Checking', state: 'now', ring: 'spin' } : { value: 'Confirmed', state: 'done', ring: 'full' }
+    : busy ? { value: 'Checking…', state: 'now', ring: 'spin' }
+      : reason === 'on_hold' ? { value: 'On hold', state: 'bad', ring: 'full' }
+        : reason === 'not_under_ib' ? { value: 'Not under us', state: 'bad', ring: 'full' }
+          : reason === 'unconfirmed' ? { value: 'Not confirmed', state: 'now', ring: 'spin' }
+            : gate.checkedAt ? { value: 'Not found', state: 'bad', ring: 'full' } : { value: 'No account yet', state: 'now', ring: 'none' };
+  const rows: Row[] = [
+    { key: 'p', icon: <Handshake size={20} weight="bold" />, label: 'Partner', value: partner?.code ?? partner?.name ?? 'None yet', state: partner || finished ? 'done' : 'todo', ring: partner || finished ? 'full' : 'none' },
+    { key: 'e', icon: <b className="ag-e">E</b>, label: <>Elefin · <span className="ag-mail">{email}</span></>, ...elefin },
+    {
+      key: 'a', icon: finished ? <LockSimpleOpen size={20} weight="bold" /> : <LockSimple size={20} weight="bold" />, label: 'TRADElogs',
+      value: finished ? 'Unlocked' : left != null ? <span className="ag-m">{clock(left)}</span> : 'Locked',
+      state: finished ? 'done' : left != null ? 'now' : 'bad', ring: finished ? 'full' : left != null ? 'count' : 'full', frac: left != null ? left / total : 1,
+    },
+  ];
+  const active = finished || left != null ? 2 : 1;
 
   // ── Words ──
-  const kicker = finished
-    ? 'Confirmed'
-    : mode === 'preview'
-      ? <>Free preview · <span className="ag-m">{left != null ? clock(left) : ''}</span> left</>
-      : reason === 'not_registered' ? 'Free preview ended' : reason === 'on_hold' ? 'Account on hold' : reason === 'unconfirmed' ? 'Waiting on Elefin' : 'Not under our IB';
   const title = finished
-    ? <>You’re <em>in</em>.</>
+    ? <>You’re in.</>
     : reason === 'not_registered'
-      ? <>You’re not registered <em>with&nbsp;us</em> yet.</>
+      ? <>You’re not registered with us yet</>
       : reason === 'not_under_ib'
-        ? <>Your Elefin account isn’t <em>under&nbsp;us</em>.</>
+        ? <>Your Elefin account isn’t under us</>
         : reason === 'unconfirmed'
-          ? <>We couldn’t <em>confirm</em> you&nbsp;yet.</>
-          : <>Your Elefin account is on&nbsp;hold.</>;
+          ? <>We couldn’t confirm you yet</>
+          : <>Your Elefin account is on hold</>;
   const lede = finished
     ? finished.via === 'code'
       ? <>You’re linked to {partner?.name ?? 'your partner'}. Elefin confirms in the background; keep going.</>
       : <>Elefin lists you under TRADElogs. Everything is unlocked, free.</>
     : reason === 'not_registered'
-      ? <>Open your Elefin account under TRADElogs and the whole platform is free for you.</>
+      ? <>TRADElogs is free for traders under our IB at Elefin. Open your account through our link and it unlocks.</>
       : reason === 'not_under_ib'
         ? <>Elefin doesn’t list your email under our IB. Open your account through our link, with this email, and TRADElogs unlocks free.</>
         : reason === 'unconfirmed'
-          ? <>Elefin hasn’t confirmed this email under our IB yet. Already have your account under us? Check again. If not, open one through our link.</>
-        : <>You’re under {partner?.name ?? 'us'} at Elefin, but the account is suspended or inactive. Access comes back once it’s active.</>;
+          ? <>Elefin hasn’t confirmed this email under our IB yet. Already under us? Check again. If not, open an account through our link.</>
+          : <>You’re under {partner?.name ?? 'us'} at Elefin, but the account is suspended or inactive. Access comes back once it’s active.</>;
+  const line: { tone: 'mut' | Tone; text: ReactNode } = note ? { tone: note.tone === 'ok' ? 'ok' : note.tone === 'bad' ? 'bad' : 'mut', text: note.text }
+    : finished ? { tone: 'ok', text: 'Everything is unlocked.' }
+      : mode === 'preview' ? { tone: 'warn', text: 'When the timer ends, TRADElogs locks until Elefin lists you under us.' }
+        : { tone, text: reason === 'on_hold' ? 'Access comes back when your Elefin account is active.' : reason === 'unconfirmed' ? 'We keep checking with Elefin in the background.' : 'TRADElogs stays locked until Elefin lists you under our IB.' };
 
   // ── Actions ──
-  const checkLabel = busy ? 'Checking…' : opened ? 'I’ve opened it, check now' : reason === 'not_registered' ? 'I already have one, check' : 'Check again';
+  const checkLabel = busy ? 'Checking…' : opened ? 'I’ve opened it, check' : reason === 'not_registered' ? 'I have one, check' : 'Check again';
   let acts: ReactNode;
   if (finished) {
-    acts = <button ref={el => { primary.current = el; }} type="button" className="x-btn x-btn--hi x-btn--lg x-btn--full" onClick={finish} data-testid="gate-continue">Continue</button>;
-  } else if (reason === 'on_hold' || !url) {
-    acts = <button ref={el => { primary.current = el; }} type="button" className="x-btn x-btn--hi x-btn--lg x-btn--full" onClick={() => void checkNow()} disabled={busy} data-testid="gate-check">{busy ? 'Checking…' : 'Check again'}</button>;
+    acts = <button ref={el => { primary.current = el; }} type="button" className="ag-b ag-b--hi ag-b--wide" onClick={finish} data-testid="gate-continue">Continue</button>;
   } else {
-    const link = (
-      <a ref={el => { primary.current = el; }} key="open" href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpened(true); setNote(null); }}
-        className={`x-btn x-btn--lg x-btn--full${opened ? '' : ' x-btn--hi'}`} data-testid="gate-open">
-        {opened ? 'Open the link again' : 'Open Elefin account'}<ArrowUpRight size={16} weight="bold" />
+    const link = url ? (
+      <a ref={el => { if (!opened) primary.current = el; }} key="open" href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpened(true); setNote(null); }}
+        className={`ag-b${opened ? ' ag-b--lo' : ' ag-b--hi'}`} data-testid="gate-open">
+        {opened ? 'Open link again' : 'Open Elefin account'}<ArrowUpRight size={15} weight="bold" />
       </a>
-    );
+    ) : null;
     const check = (
-      <button key="check" type="button" className={`x-btn x-btn--lg x-btn--full${opened ? ' x-btn--hi' : ''}`} onClick={() => void checkNow()} disabled={busy} data-testid="gate-check">{checkLabel}</button>
+      <button ref={el => { if (opened || !url) primary.current = el; }} key="check" type="button" className={`ag-b${opened || !url ? ' ag-b--hi' : ' ag-b--lo'}`} onClick={() => void checkNow()} disabled={busy} data-testid="gate-check">{checkLabel}</button>
     );
-    acts = opened ? [check, link] : [link, check];
+    const later = <button key="later" type="button" className="ag-b ag-b--lo" onClick={onClose} data-testid="gate-later">Keep exploring</button>;
+    if (mode === 'preview') acts = [later, link ?? check];
+    else if (reason === 'on_hold' || !link) acts = [<button key="out" type="button" className="ag-b ag-b--lo" onClick={onSignOut} data-testid="gate-signout">Sign out</button>, check];
+    else acts = opened ? [link, check] : [check, link];
   }
+
+  const canCode = reason === 'not_registered' && !partner;
+  // Locked with both buttons taken by Elefin: sign-out goes under them.
+  const outInFoot = mode !== 'preview' && !(reason === 'on_hold' || !url);
 
   return (
     <div className="v6 ag-root">
       <div className={`ag-scrim${mode === 'preview' && !finished ? ' is-soft' : ''}`} onClick={e => { if (e.target === e.currentTarget && mode === 'preview' && !finished) onClose(); }}>
-        <div className={`ag-dlg is-${finished ? 'done' : mode === 'preview' ? 'preview' : reason}`} role="dialog" aria-modal="true" aria-labelledby="ag-title" aria-describedby="ag-lede" data-testid="access-gate" data-reason={finished ? 'done' : reason} data-mode={mode}>
+        <div className={`ag-dlg t-${tone}`} role="dialog" aria-modal="true" aria-labelledby="ag-title" aria-describedby="ag-lede" data-testid="access-gate" data-reason={finished ? 'done' : reason} data-mode={mode}>
           {mode === 'preview' && !finished && (
             <button type="button" className="ag-x" onClick={onClose} aria-label="Close, keep exploring" data-testid="gate-close"><X size={16} weight="bold" /></button>
           )}
-          <div className="ag-copy">
-            <p className="ag-kicker"><i aria-hidden />{kicker}</p>
-            <h2 id="ag-title">{title}</h2>
-            <p id="ag-lede" className="ag-lede">{lede}</p>
+          <div className="ag-av" aria-hidden><span className="ag-av-i"><LogoMark size={34} title="" /></span><i className="ag-badge">{badge}</i></div>
+          <h2 id="ag-title">{title}</h2>
+          <p id="ag-lede" className="ag-lede">{lede}</p>
 
-            <div className="ag-art">
-              <Win className="axwin--path ag-win" title="Your access" right={<span className="ag-who">{email}</span>}>
-                <ol className="axpath ag-path">
-                  {rows.map(r => (
-                    <li key={r.key} className={r.state}>
-                      <span className={`axbox${r.state === 'done' ? ' on' : r.state === 'bad' ? ' ag-box-bad' : r.state === 'now' ? ' ag-box-now' : ''}`} aria-hidden>
-                        {r.state === 'done' ? <Check size={11} weight="bold" /> : r.state === 'bad' ? <X size={10} weight="bold" /> : null}
-                      </span>
-                      <span className="axpath-t"><b>{r.title}</b>{r.sub && <small>{r.sub}</small>}</span>
-                      <span className="axpath-v">{r.value}</span>
-                    </li>
-                  ))}
-                </ol>
-                <div className={`axpath-f ag-bar${finished ? ' is-done' : ''}`}>
-                  <span><LockSimpleOpen size={14} weight="bold" />{finished ? 'Unlocked' : 'Free for traders under our IB'}</span>
-                  {!finished && checked && <small className="ag-bar-r">{checked}</small>}
-                </div>
-              </Win>
+          <ol className="ag-roll" style={{ '--active': active } as CSSProperties} aria-label="Your access">
+            {rows.map((r, i) => (
+              <li key={r.key} className={`ag-row s-${r.state}${i === active ? ' on' : ''}`} style={{ '--i': i } as CSSProperties}>
+                <span className="ag-tile">{r.icon}</span>
+                <span className="ag-rt"><small>{r.label}</small><b>{r.value}</b></span>
+                <Ring kind={r.ring} frac={r.frac} state={r.state} />
+              </li>
+            ))}
+          </ol>
+          <p className="ag-sub">{!finished && checked ? `${checked} with Elefin.` : 'Free for traders under our IB at Elefin.'}</p>
+
+          <p className={`ag-line t-${line.tone}`} role="status" aria-live="polite">{line.text}</p>
+          <div className={`ag-acts${Array.isArray(acts) ? '' : ' one'}`}>{acts}</div>
+
+          {!finished && (canCode || outInFoot) && (
+            <div className="ag-foot">
+              {canCode && (codeOpen
+                ? <CodeForm onJoined={() => void joined()} onCancel={() => setCodeOpen(false)} />
+                : <button type="button" onClick={() => setCodeOpen(true)} data-testid="gate-code">Have a partner code?</button>)}
+              {outInFoot && !codeOpen && <button type="button" onClick={onSignOut} data-testid="gate-signout">Sign out</button>}
             </div>
-
-            <div className="ag-acts">{acts}</div>
-            <p className={`ag-st${note ? ` ${note.tone}` : ''}`} role="status" aria-live="polite">{note?.text}</p>
-
-            {!finished && (
-              <div className="ag-foot">
-                {reason === 'not_registered' && !partner && (
-                  codeOpen
-                    ? <CodeForm onJoined={() => void joined()} onCancel={() => setCodeOpen(false)} />
-                    : <button type="button" onClick={() => setCodeOpen(true)} data-testid="gate-code">Have a partner code?</button>
-                )}
-                {!codeOpen && (mode === 'preview'
-                  ? <button type="button" onClick={onClose} data-testid="gate-later">Keep exploring</button>
-                  : <button type="button" onClick={onSignOut} data-testid="gate-signout">Sign out</button>)}
-              </div>
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>
