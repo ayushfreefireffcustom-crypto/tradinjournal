@@ -111,6 +111,13 @@ html[data-theme=light] .v6 .ag-ring-t { stroke: rgba(0, 0, 0, .1); }
 .v6 .ag-dlg.t-bad .ag-acts .ag-b--lo:first-child { background: #FF5A5F; color: #fff; box-shadow: none; }
 .v6 .ag-dlg.t-bad .ag-acts .ag-b--lo:first-child:hover:not(:disabled) { filter: brightness(1.06); }
 html[data-theme=light] .v6 .ag-b--hi { background: #111113; color: #fff; }
+/* The Elefin link turns Elefin blue under the pointer; its arrow nudges out. */
+.v6 .ag-dlg .ag-b--elefin:hover:not(:disabled), .v6 .ag-dlg.t-bad .ag-acts .ag-b--elefin.ag-b--lo:first-child:hover {
+  background: #2F6BFF; color: #fff; box-shadow: 0 10px 28px -10px rgba(47, 107, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .14); filter: none;
+}
+.v6 .ag-b--elefin svg { transition: transform .2s var(--ease); }
+.v6 .ag-b--elefin:hover svg { transform: translate(2px, -2px); }
+.v6 .ag-b--elefin:focus-visible { outline-color: #2F6BFF; }
 html[data-theme=light] .v6 .ag-b--lo { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .18); }
 
 .v6 .ag-foot { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 20px; font-size: var(--t2); }

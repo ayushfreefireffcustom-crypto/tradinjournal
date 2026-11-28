@@ -51,10 +51,11 @@ export default function AuthShell({ variant, top, children, testId, wide }: { va
             <ol className="au-steps">{STEPS.map((t, i) => <li key={t}><i>{i + 1}</i>{t}</li>)}</ol>
           )}
         </div>
-        {/* The product itself, flat in a window, so the page shows what you're signing in to. Demo data. */}
+        {/* The product at work, flat in a window: SignalX reading a symbol and returning its call,
+            recorded from the app on demo data and looping (an animated WebP, ~200 KB). */}
         <figure className="au-win" aria-hidden>
-          <div className="au-win-h"><span className="au-win-dots"><i /><i /><i /></span><span className="au-win-url">tradelogs.com/dashboard</span><span className="au-win-demo">Demo data</span></div>
-          <div className="au-win-b"><img src="/landing/dashboard-v6.jpg" alt="" width={2160} height={1350} decoding="async" /></div>
+          <div className="au-win-h"><span className="au-win-dots"><i /><i /><i /></span><span className="au-win-url">tradelogs.com/trader</span><span className="au-win-demo"><i />SignalX · demo data</span></div>
+          <div className="au-win-b"><img src="/landing/signalx-demo.webp" alt="" width={1004} height={800} decoding="async" /></div>
         </figure>
       </aside>
     </div>

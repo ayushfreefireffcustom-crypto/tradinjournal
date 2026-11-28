@@ -198,7 +198,7 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
   } else {
     const link = url ? (
       <a ref={el => { if (!opened) primary.current = el; }} key="open" href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpened(true); setNote(null); }}
-        className={`ag-b${opened ? ' ag-b--lo' : ' ag-b--hi'}`} data-testid="gate-open">
+        className={`ag-b ag-b--elefin${opened ? ' ag-b--lo' : ' ag-b--hi'}`} data-testid="gate-open">
         {opened ? 'Open link again' : 'Open Elefin account'}<ArrowUpRight size={15} weight="bold" />
       </a>
     ) : null;

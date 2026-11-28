@@ -313,7 +313,10 @@ html[data-theme=light] .v6 .au-win { box-shadow: 0 0 0 1px rgba(0, 0, 0, .14), 0
 .v6 .au-win-url { flex: 0 1 280px; min-width: 0; height: 24px; display: flex; align-items: center; padding: 0 12px; border-radius: 7px; background: #0A0A0A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .v6 .au-win-demo { margin-left: auto; white-space: nowrap; }
 .v6 .au-win-b { flex: 1; min-height: 0; overflow: hidden; }
-.v6 .au-win-b img { display: block; width: 100%; min-width: 760px; height: auto; }
+.v6 .au-win-b { background: #0A0A0A; }
+.v6 .au-win-b img { display: block; width: 100%; min-width: 640px; height: auto; }
+.v6 .au-win-demo { display: inline-flex; align-items: center; gap: 7px; }
+.v6 .au-win-demo i { width: 6px; height: 6px; border-radius: 50%; background: #08C465; box-shadow: 0 0 0 3px rgba(8, 196, 101, .18); }
 
 @media (max-width: 1240px) {
   .v6.au-auth { grid-template-columns: minmax(420px, 480px) minmax(0, 1fr); }

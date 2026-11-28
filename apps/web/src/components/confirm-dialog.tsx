@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { IClose } from '@/components/v6/icons';
+import { Question, WarningCircle } from '@phosphor-icons/react';
 import '@/styles/v6/tokens.css';
 import '@/styles/v6/components.css';
 import { useDialog } from '@/components/v6/ui/use-dialog';
@@ -52,7 +53,8 @@ export default function ConfirmDialog({
   return (
     <V6Portal>
       <div className="x-dialog-scrim" onMouseDown={() => !loading && onClose()}>
-        <div ref={ref} className="x-dialog ac-dlg" role="alertdialog" aria-modal="true" aria-labelledby="cd-t" aria-describedby="cd-m" data-testid="confirm-dialog" onMouseDown={e => e.stopPropagation()}>
+        <div ref={ref} className={`x-dialog ac-dlg ac-cfm ${danger ? 't-danger' : 't-info'}`} role="alertdialog" aria-modal="true" aria-labelledby="cd-t" aria-describedby="cd-m" data-testid="confirm-dialog" onMouseDown={e => e.stopPropagation()}>
+          <span className="x-dlg-badge" aria-hidden>{danger ? <WarningCircle size={30} weight="duotone" /> : <Question size={30} weight="duotone" />}</span>
           <h2 id="cd-t">{title}</h2>
           <p id="cd-m" className="ac-dlg-msg">{message}</p>
           <footer className="ac-dlg-ft">
@@ -101,12 +103,11 @@ export function useConfirm(): [ReactNode, (o: ConfirmOptions) => Promise<Confirm
   const dialog = open ? (
     <V6Portal>
       <div className="x-dialog-scrim" onMouseDown={() => close(null)}>
-        <form ref={dlgRef} className="x-dialog ac-dlg" role="alertdialog" aria-modal="true" aria-labelledby="ac-confirm-t" onMouseDown={e => e.stopPropagation()}
+        <form ref={dlgRef} className={`x-dialog ac-dlg ac-cfm ${open.tone === 'danger' ? 't-danger' : 't-info'}`} role="alertdialog" aria-modal="true" aria-labelledby="ac-confirm-t" onMouseDown={e => e.stopPropagation()}
           onSubmit={e => { e.preventDefault(); if (open.reasonRequired && reason.trim().length < 3) return; close({ reason: reason.trim() || undefined }); }} data-testid="confirm-dialog">
-          <div className="ac-dlg-h">
-            <h2 id="ac-confirm-t">{open.title}</h2>
-            <button type="button" className="x-btn x-btn--ghost x-btn--icon x-btn--sm" onClick={() => close(null)} aria-label="Close"><IClose size={16} /></button>
-          </div>
+          <button type="button" className="x-btn x-btn--ghost x-btn--icon x-btn--sm ac-cfm-x" onClick={() => close(null)} aria-label="Close"><IClose size={16} /></button>
+          <span className="x-dlg-badge" aria-hidden>{open.tone === 'danger' ? <WarningCircle size={30} weight="duotone" /> : <Question size={30} weight="duotone" />}</span>
+          <h2 id="ac-confirm-t">{open.title}</h2>
           {open.body && (typeof open.body === 'string' ? <p className="ac-dlg-msg">{open.body}</p> : <div className="ac-dlg-msg">{open.body}</div>)}
           {open.reason && (
             <div className="x-field ac-dlg-reason">

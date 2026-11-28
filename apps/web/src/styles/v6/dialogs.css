@@ -14,6 +14,18 @@
 .v6 .ac-dlg-reason { margin-bottom: 18px; }
 .v6 .ac-dlg-ta { min-height: 76px; }
 .v6 .ac-dlg-ft { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* Confirm dialogs: centred, opened by a badge, two equal buttons. */
+.v6 .ac-cfm { width: min(440px, 100%); text-align: center; padding: 30px 28px 24px; }
+.v6 .ac-cfm h2 { margin-bottom: 8px; text-wrap: balance; }
+.v6 .ac-cfm > .ac-dlg-msg { margin: 0 auto 22px; max-width: 36ch; }
+.v6 .ac-cfm .ac-dlg-reason { text-align: left; }
+.v6 .ac-cfm .ac-dlg-ft { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.v6 .ac-cfm .ac-dlg-ft .x-btn { height: 46px; justify-content: center; font-weight: 600; }
+.v6 .ac-cfm .ac-dlg-ft .x-btn:not(.x-btn--hi):not(.x-btn--danger) { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-2); }
+.v6 .ac-cfm .ac-dlg-ft .x-btn--danger { background: var(--r-solid); color: #fff; }
+.v6 .ac-cfm .ac-dlg-ft .x-btn--danger:hover:not(:disabled) { filter: brightness(1.1); }
+.v6 .ac-cfm-x { position: absolute; top: 12px; right: 12px; }
+.v6 .ac-cfm.x-dialog { position: relative; }
 .v6 .ac-form .ac-dlg-ft { margin-top: 4px; }
 .v6 .ac-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .v6 .ac-loc { display: grid; gap: 14px; }
@@ -39,7 +51,9 @@
 .v6 .ac-loc-scrim { z-index: 90; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 .v6 .ac-loc-dlg { width: min(440px, 100%); padding: 28px; overflow: visible; }
 .v6 .ac-loc-dlg h2 { text-align: center; font-size: var(--t4); letter-spacing: -.035em; font-weight: 800; }
-.v6 .ac-loc-ic { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; margin: 0 auto 14px; background: var(--g-soft); color: var(--g-tx); }
+.v6 .ac-loc-dlg { --dc: var(--g); }
+.v6 .ac-loc-ic { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; margin: 2px auto 18px; color: var(--g-tx); background: color-mix(in srgb, var(--g) 12%, var(--s2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g) 70%, transparent), 0 0 0 7px color-mix(in srgb, var(--g) 10%, transparent); animation: x-badge .55s .06s cubic-bezier(.2, 1.3, .3, 1) both; }
 .v6 .ac-loc-sub { text-align: center; max-width: 34ch; margin: 0 auto 22px; }
 @media (max-width: 760px) {
   .v6 .ac-row2 { grid-template-columns: minmax(0, 1fr); }

@@ -187,11 +187,37 @@
 .v6 .x-pop > button, .v6 .x-pop > a { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 11px; border: 0; background: none; color: var(--tx); text-align: left; cursor: pointer; text-decoration: none; font: 400 var(--t2) var(--sans); }
 .v6 .x-pop > button:hover, .v6 .x-pop > a:hover { background: var(--s2); }
 .v6 .x-pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
-.v6 .x-dialog-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 20px; animation: x-fade .15s; }
-html[data-theme=light] .v6 .x-dialog-scrim { background: rgba(17, 17, 19, .35); }
+/* Dialogs: one family with the access gate's card. A hairline and a soft glow from the top,
+   both in the dialog's colour (--dc: neutral by default; .t-ok / .t-warn / .t-danger /
+   .t-info), the page behind blurred, and a short spring when it opens. */
+.v6 .x-dialog-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .58); display: grid; place-items: center; padding: 20px;
+  backdrop-filter: blur(8px) saturate(.85); -webkit-backdrop-filter: blur(8px) saturate(.85); animation: x-fade .2s; }
+html[data-theme=light] .v6 .x-dialog-scrim { background: rgba(17, 17, 19, .32); }
 @keyframes x-fade { from { opacity: 0; } }
-.v6 .x-dialog { width: min(480px, 100%); max-height: calc(100dvh - 40px); overflow: auto; background: var(--s1); border-radius: var(--r-dlg); padding: 24px; box-shadow: var(--pop-shadow); animation: x-pop .18s var(--ease); }
+.v6 .x-dialog { --dc: rgba(255, 255, 255, .5); }
+.v6 .x-dialog.t-ok { --dc: var(--g); }
+.v6 .x-dialog.t-warn { --dc: #F5A524; }
+.v6 .x-dialog.t-danger { --dc: var(--r); }
+.v6 .x-dialog.t-info { --dc: #2F6BFF; }
+html[data-theme=light] .v6 .x-dialog { --dc: rgba(0, 0, 0, .35); }
+html[data-theme=light] .v6 .x-dialog.t-ok { --dc: var(--g); }
+html[data-theme=light] .v6 .x-dialog.t-warn { --dc: #C77D00; }
+html[data-theme=light] .v6 .x-dialog.t-danger { --dc: var(--r); }
+html[data-theme=light] .v6 .x-dialog.t-info { --dc: #2F6BFF; }
+.v6 .x-dialog {
+  width: min(480px, 100%); max-height: calc(100dvh - 40px); overflow: auto; border-radius: 22px; padding: 26px;
+  background: radial-gradient(120% 70% at 50% -20%, color-mix(in srgb, var(--dc) 16%, transparent), transparent 60%), var(--s1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc) 24%, var(--line)), 0 40px 90px -30px rgba(0, 0, 0, .85);
+  animation: x-dlg .42s cubic-bezier(.2, .9, .25, 1.05) both;
+}
+html[data-theme=light] .v6 .x-dialog { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc) 22%, var(--line)), 0 40px 80px -36px rgba(0, 0, 0, .35); }
+@keyframes x-dlg { from { opacity: 0; transform: translateY(14px) scale(.975); } }
 .v6 .x-dialog h2 { font-size: var(--t4); font-weight: 800; margin: 0 0 6px; letter-spacing: -.035em; }
+/* The badge some dialogs open with: an icon in a ring of the dialog's colour. */
+.v6 .x-dlg-badge { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; color: var(--dc); background: color-mix(in srgb, var(--dc) 12%, var(--s2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dc) 70%, transparent), 0 0 0 7px color-mix(in srgb, var(--dc) 10%, transparent); animation: x-badge .55s .06s cubic-bezier(.2, 1.3, .3, 1) both; }
+@keyframes x-badge { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .v6 .x-dialog, .v6 .x-dlg-badge { animation: none; } }
 
 @media (max-width: 760px) {
   .v6 .x-card { padding: 18px 16px; border-radius: 18px; }
