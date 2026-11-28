@@ -74,15 +74,15 @@ html[data-theme=light] .v6 .ag-row.on .ag-tile { background: #111113; color: #ff
 
 /* Rings: a countdown, a spinner, or settled. Faint on the dim rows. */
 .v6 .ag-ring { position: relative; width: 30px; height: 30px; display: grid; place-items: center; flex: none; }
-.v6 .ag-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.v6 .ag-ring-svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .v6 .ag-ring-t { fill: none; stroke: rgba(255, 255, 255, .12); stroke-width: 2.5; }
 html[data-theme=light] .v6 .ag-ring-t { stroke: rgba(0, 0, 0, .1); }
 .v6 .ag-ring-v { fill: none; stroke: #6B6B70; stroke-width: 2.5; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke .3s; }
 .v6 .ag-row.on .ag-ring-v { stroke: var(--tc); }
 .v6 .ag-ring.s-done .ag-ring-v { stroke: var(--g); }
 .v6 .ag-ring.s-bad .ag-ring-v { stroke: var(--r); }
-.v6 .ag-ring.is-spin svg { animation: ag-spin 1.1s linear infinite; }
-.v6 .ag-ring > svg + svg, .v6 .ag-ring > :not(svg) { position: relative; }
+.v6 .ag-ring.is-spin .ag-ring-svg { animation: ag-spin 1.1s linear infinite; }
+.v6 .ag-ring > :not(.ag-ring-svg) { position: relative; }
 .v6 .ag-ring.s-done { color: var(--g); }
 .v6 .ag-ring.s-bad { color: var(--r); }
 
@@ -188,5 +188,5 @@ html[data-theme=light] .v6 .ag-x { background: rgba(0, 0, 0, .05); }
 
 @media (prefers-reduced-motion: reduce) {
   .v6 .ag-scrim, .v6 .ag-dlg, .v6.ag-pill, .v6 .ag-av, .v6 .ag-badge, .v6 .ag-row { animation: none; }
-  .v6 .ag-ring.is-spin svg { animation-duration: 3s; }
+  .v6 .ag-ring.is-spin .ag-ring-svg { animation-duration: 3s; }
 }

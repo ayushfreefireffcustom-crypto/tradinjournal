@@ -32,7 +32,7 @@ function Ring({ kind, frac = 1, state }: { kind: RingKind; frac?: number; state:
   const off = kind === 'count' ? c * (1 - Math.max(0, Math.min(1, frac))) : kind === 'spin' ? c * 0.7 : kind === 'full' ? 0 : c;
   return (
     <span className={`ag-ring is-${kind} s-${state}`} aria-hidden>
-      <svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r={r} className="ag-ring-t" /><circle cx="15" cy="15" r={r} className="ag-ring-v" style={{ strokeDasharray: c, strokeDashoffset: off } as CSSProperties} /></svg>
+      <svg className="ag-ring-svg" width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r={r} className="ag-ring-t" /><circle cx="15" cy="15" r={r} className="ag-ring-v" style={{ strokeDasharray: c, strokeDashoffset: off } as CSSProperties} /></svg>
       {state === 'done' && <Check size={12} weight="bold" />}
       {state === 'bad' && kind === 'full' && <X size={11} weight="bold" />}
     </span>
