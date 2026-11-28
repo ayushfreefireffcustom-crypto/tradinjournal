@@ -339,27 +339,92 @@ html[data-theme=light] .v6 .au-win { box-shadow: 0 0 0 1px rgba(0, 0, 0, .14), 0
   .v6.au-auth .au-pitch > p, .v6 .au-steps { display: none; }
 }
 
-/* Partner check (components/v6/auth/partner-check.tsx): three numbered steps with their real state. */
-.v6 .pc-steps { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 8px; text-align: left; }
-.v6 .pc-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-field); background: var(--s2); }
-.v6 .pc-i { width: 24px; height: 24px; border-radius: 50%; flex: none; display: grid; place-items: center; font: 700 var(--t1)/1 var(--sans); color: var(--mut); box-shadow: inset 0 0 0 1.5px var(--line-2); margin-top: 1px; }
-.v6 .pc-step.done .pc-i { background: var(--g); color: var(--on-g); box-shadow: none; }
-.v6 .pc-step.now .pc-i { color: var(--tx); box-shadow: inset 0 0 0 1.5px var(--tx); }
-.v6 .pc-step.bad .pc-i { background: var(--r-solid); color: #fff; box-shadow: none; }
-.v6 .pc-step.todo { background: none; box-shadow: inset 0 0 0 1px var(--line); }
-.v6 .pc-t { min-width: 0; display: grid; gap: 2px; }
-.v6 .pc-t b { font-size: var(--t3); font-weight: 600; color: var(--tx); }
-.v6 .pc-t span { font-size: var(--t2); color: var(--mut); line-height: 1.45; overflow-wrap: anywhere; }
-.v6 .pc-t span b { font-size: inherit; }
-.v6 .pc-step.bad .pc-t span { color: var(--tx); }
-.v6 .pc-a { margin-top: 8px; }
+/* Partner check (components/v6/auth/partner-check.tsx): the gate card's family. A chain of
+   three tiles (Partner → Elefin → TRADElogs) whose line fills up to the current step, one
+   short line of text, and a big code field or the next action. */
+.v6 .pc-card { --tc: #F5A524; position: relative; width: min(460px, 100%); padding: 36px 32px 24px; border-radius: 22px; text-align: center;
+  background: radial-gradient(120% 60% at 50% -14%, color-mix(in srgb, var(--tc) 18%, transparent), transparent 62%), var(--s1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 26%, var(--line)), 0 40px 90px -36px rgba(0, 0, 0, .8); animation: pc-in .5s cubic-bezier(.2, .9, .25, 1.05) both; }
+.v6 .pc-card.t-ok { --tc: var(--g); }
+.v6 .pc-card.t-bad { --tc: var(--r); }
+html[data-theme=light] .v6 .pc-card { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 24%, var(--line)), 0 30px 70px -40px rgba(0, 0, 0, .35); }
+html[data-theme=light] .v6 .pc-card.t-warn, html[data-theme=light] .v6 .pc-card:not(.t-ok):not(.t-bad) { --tc: #C77D00; }
+
+.v6 .pc-chain { --gap: 56px; list-style: none; margin: 4px auto 26px; padding: 0; display: flex; justify-content: center; gap: var(--gap); position: relative; width: max-content; }
+/* the line behind the tiles, and its fill up to the current one */
+.v6 .pc-chain::before, .v6 .pc-chain::after { content: ""; position: absolute; top: 31px; left: 32px; height: 2px; border-radius: 2px; }
+.v6 .pc-chain::before { right: 32px; background: var(--line-2); }
+.v6 .pc-chain::after { width: calc(var(--at) * (64px + var(--gap))); background: var(--g); transform-origin: left; animation: pc-fill .7s .35s cubic-bezier(.3, .8, .3, 1) both; }
+.v6 .pc-node { position: relative; z-index: 1; display: grid; justify-items: center; gap: 10px; width: 64px; animation: pc-up .55s calc(.1s + var(--i) * .08s) cubic-bezier(.2, .9, .25, 1) both; }
+.v6 .pc-node small { font-size: var(--t2); color: var(--dim); white-space: nowrap; font-weight: 600; letter-spacing: .01em; }
+.v6 .pc-node.on small, .v6 .pc-node.done small { color: var(--tx); }
+.v6 .pc-tile { position: relative; width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: var(--mut);
+  background: var(--glyph); box-shadow: var(--glyph-shadow); transition: transform .3s var(--ease); }
+.v6 .pc-node.on .pc-tile { color: #0B0B0B; background: #F4F4F5; box-shadow: 0 0 0 3px var(--s1), 0 0 0 5px var(--tc), 0 12px 30px -12px color-mix(in srgb, var(--tc) 70%, transparent); }
+.v6 .pc-node.done .pc-tile { color: var(--tx); }
+html[data-theme=light] .v6 .pc-tile { background: linear-gradient(180deg, #F6F6F8, #ECECEF); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .07); }
+html[data-theme=light] .v6 .pc-node.on .pc-tile { background: #111113; color: #fff; }
+.v6 .pc-e { font: 900 26px/1 var(--sans); letter-spacing: -.04em; }
+.v6 .pc-badge { position: absolute; right: -6px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; display: none; place-items: center; font-style: normal; color: #fff; box-shadow: 0 0 0 3px var(--s1); }
+.v6 .pc-node.done .pc-badge { display: grid; background: var(--g); animation: pc-pop .45s .5s cubic-bezier(.2, 1.4, .3, 1) both; }
+.v6 .pc-node.bad .pc-badge { display: grid; background: var(--r-solid); }
+/* checking: a light runs round the current tile's outline (the outline itself stays still) */
+@property --pc-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.v6 .pc-node.spin .pc-tile { box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--tc) 70%, transparent); }
+.v6 .pc-node.spin .pc-tile::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 23px; padding: 2.5px;
+  background: conic-gradient(from var(--pc-a), color-mix(in srgb, var(--tc) 18%, transparent) 0 55%, var(--tc) 85%, color-mix(in srgb, var(--tc) 18%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: pc-sweep 1.3s linear infinite;
+}
+@keyframes pc-sweep { to { --pc-a: 360deg; } }
+
+.v6 .pc-title { margin: 0; font-size: var(--t5); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; text-wrap: balance; }
+.v6 .pc-sub { margin: 10px auto 0; max-width: 34ch; font-size: var(--t3); line-height: 1.5; color: var(--mut); overflow-wrap: anywhere; }
+.v6 .pc-sub b { color: var(--tx); font-weight: 600; }
+
+.v6 .pc-join { margin-top: 24px; display: grid; gap: 8px; text-align: left; }
+.v6 .pc-join-r { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 18px; border-radius: 16px; background: var(--field); box-shadow: inset 0 0 0 1.5px var(--line-2); transition: box-shadow .2s; }
+.v6 .pc-join-r:focus-within { box-shadow: inset 0 0 0 1.5px var(--tc), 0 0 0 4px color-mix(in srgb, var(--tc) 16%, transparent); }
+.v6 .pc-join-r.is-err { box-shadow: inset 0 0 0 1.5px var(--r); }
+.v6 .pc-code { flex: 1; min-width: 0; height: 52px; border: 0; background: none; color: var(--tx); outline: none; font: 800 22px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.v6 .pc-code::placeholder { color: var(--dim); font-weight: 600; font-size: 15px; letter-spacing: .2em; }
+.v6 .pc-go { width: 52px; height: 52px; flex: none; border: 0; border-radius: 12px; display: grid; place-items: center; background: var(--hi); color: var(--inv); cursor: pointer; transition: transform .15s var(--ease), opacity .15s; }
+.v6 .pc-go:hover:not(:disabled) { transform: translateX(2px); }
+.v6 .pc-go:disabled { opacity: .35; cursor: default; }
+.v6 .pc-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: pc-spin .8s linear infinite; }
+
 .v6 .pc-note { margin: 14px 0 0; font-size: var(--t2); color: var(--mut); }
-.v6 .pc-join { display: grid; gap: 8px; margin-top: 16px; text-align: left; }
-.v6 .pc-join-l { font-size: var(--t2); color: var(--mut); }
-.v6 .pc-join-r { display: flex; gap: 8px; }
-.v6 .pc-join-r .x-input { flex: 1; min-width: 0; font-feature-settings: "tnum"; letter-spacing: .04em; }
-.v6 .pc-join-h { font-size: var(--t1); color: var(--dim); }
-.v6 .pc-sk { height: 180px; margin-top: 22px; border-radius: var(--r-field); background: var(--s2); }
+.v6 .pc-acts { margin-top: 24px; display: grid; gap: 10px; }
+.v6 .pc-b { height: 50px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; font: 600 var(--t3)/1 var(--sans); text-decoration: none; cursor: pointer;
+  background: transparent; color: var(--tx); box-shadow: inset 0 0 0 1.5px var(--line-2); transition: box-shadow .2s, background .2s, transform .15s; }
+.v6 .pc-b:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--mut); }
+.v6 .pc-b:active:not(:disabled) { transform: scale(.985); }
+.v6 .pc-b:disabled { opacity: .6; cursor: default; }
+.v6 .pc-b--hi { background: var(--hi); color: var(--inv); box-shadow: none; }
+.v6 .pc-b--hi:hover:not(:disabled) { box-shadow: none; opacity: .9; }
+
+.v6 .pc-foot { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--t2); }
+.v6 .pc-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--mut); }
+.v6 .pc-link { color: var(--mut); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+.v6 .pc-link:hover { color: var(--tx); text-decoration-color: currentColor; }
+.v6 .pc-sk { height: 260px; border-radius: var(--r-field); background: var(--s2); }
+
+@keyframes pc-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes pc-up { from { opacity: 0; transform: translateY(18px); } }
+@keyframes pc-fill { from { transform: scaleX(0); } }
+@keyframes pc-pop { from { opacity: 0; transform: scale(.4); } }
+@keyframes pc-spin { to { transform: rotate(360deg); } }
+@media (max-width: 480px) {
+  .v6 .pc-card { padding: 28px 18px 20px; }
+  .v6 .pc-chain { --gap: 32px; }
+  .v6 .pc-title { font-size: var(--t4); }
+  .v6 .pc-foot { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .v6 .pc-card, .v6 .pc-node, .v6 .pc-chain::after, .v6 .pc-node.done .pc-badge { animation: none; }
+  .v6 .pc-node.spin .pc-tile::after { animation-duration: 4s; }
+}
 
 /* A status card with a drawing: the drawing sits in a circle, the heading centred under it. */
 .v6 .au-stcard.has-art > .au-stk, .v6 .au-stcard.has-art > .au-t, .v6 .au-stcard.has-art > .au-stbody { text-align: center; }

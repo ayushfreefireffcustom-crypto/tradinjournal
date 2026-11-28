@@ -2,16 +2,22 @@
 
 // Partner mode (ELEFIN_VERIFY_MODE=partner): TRADElogs is for Elefin traders confirmed as a
 // TRADElogs partner's client. Being at Elefin isn't enough on its own. This screen shows the
-// three steps with the trader's real state and the one thing they can do next.
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+// three steps as a chain of tiles (Partner → Elefin → TRADElogs) with the trader's real
+// state, one short line, and the one thing they can do next.
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from '@/components/v6/ui/link';
 import { authClient } from '@/lib/auth-client';
 import { accessApi, type AccessStatusDto } from '@/lib/access-api';
 import { ibApi, type ClientAccess } from '@/lib/ib-api';
 import { invalidateAccessCache, primeAccessCache } from '@/lib/use-platform-access';
-import StatusCard, { SC_ICONS } from './status-card';
+import { ArrowRight, Check, ClockCountdown, Handshake, X } from '@phosphor-icons/react';
+import Logo from '@/components/logo';
+import LogoMark from '@/components/logo-mark';
 import { AuthError } from './auth-shell';
+import '@/styles/v6/tokens.css';
+import '@/styles/v6/components.css';
+import '@/styles/v6/auth.css';
 import ConnectBrokerModal from '@/components/connect-broker-modal';
 
 type StepState = 'done' | 'now' | 'todo' | 'bad';
@@ -91,76 +97,83 @@ export default function PartnerCheck({ status, onSignOut }: { status: AccessStat
   const min = status?.minTradesRequired ?? 1;
   const days = status?.activityWindowDays ?? 30;
 
-  const confirm: { state: StepState; note: ReactNode; action?: ReactNode } = !partner
-    ? { state: 'todo', note: 'Once you’re linked, Elefin is asked whether you’re their client.' }
-    : confirmed
-      ? { state: 'done', note: verifiedAcct ? `Found on ${who}’s Elefin client list` : `Elefin confirmed you’re ${who}’s client` }
-      : !emailOk
-        ? { state: 'now', note: <>Confirm your email first. Elefin is asked using it: <b>{email}</b></>, action: <Link href="/verify" className="x-btn x-btn--sm">Confirm email</Link> }
-        : e && e.status !== 'VERIFIED'
-          ? {
-            state: 'bad',
-            // Elefin's own reason already says what to do; only add a hint when there isn't one.
-            note: e.reason ?? (e.held ? 'Elefin has your account on hold.' : <>Elefin doesn’t list {email} as {who}’s client. Sign up here with the email you used at Elefin, or ask {who} to confirm you.</>),
-          }
-          : acctProblem?.reason
-            ? { state: 'bad', note: acctProblem.reason }
-            : !canAsk
-              ? { state: 'now', note: <>{who} confirms clients from their Elefin client list. Connect your Elefin MT5 account so they can find it.</> }
-              : waitedLong
-              ? { state: 'now', note: <>Elefin hasn’t answered yet. {who} can also confirm you from their client list: connect your Elefin MT5 account so they can find it.</> }
-              : { state: 'now', note: 'Checking with Elefin…' };
+  // ── Where they stand, as one step of three: Partner → Elefin → TRADElogs ──
+  type View = { at: 0 | 1 | 2; state: StepState; tone: 'ok' | 'warn' | 'bad'; title: string; sub: ReactNode; spin?: boolean };
+  const v: View = !partner
+    ? { at: 0, state: 'now', tone: 'warn', title: 'Link your partner', sub: 'Enter the code your partner gave you.' }
+    : partner.status !== 'ACTIVE'
+      ? { at: 0, state: 'bad', tone: 'bad', title: `${who} is paused`, sub: `Clients of ${who} can’t be confirmed right now.` }
+      : confirmed
+        ? { at: 2, state: 'done', tone: 'ok', title: 'You’re confirmed', sub: verifiedAcct ? `Found on ${who}’s Elefin client list.` : `Elefin lists you as ${who}’s client.` }
+        : !emailOk
+          ? { at: 1, state: 'now', tone: 'warn', title: 'Confirm your email', sub: <>Elefin is asked with <b>{email}</b>.</> }
+          : e && e.status !== 'VERIFIED'
+            ? { at: 1, state: 'bad', tone: 'bad', title: e.held ? 'On hold at Elefin' : 'Not found at Elefin', sub: e.reason ?? (e.held ? 'Your Elefin account is suspended or inactive.' : <>No <b>{email}</b> on {who}’s Elefin list.</>) }
+            : acctProblem?.reason
+              ? { at: 1, state: 'bad', tone: 'bad', title: 'Not confirmed yet', sub: acctProblem.reason }
+              : !canAsk
+                ? { at: 1, state: 'now', tone: 'warn', title: 'Connect your Elefin MT5', sub: `${who} finds you on their Elefin client list.` }
+                : { at: 1, state: 'now', tone: 'warn', spin: true, title: 'Checking with Elefin', sub: waitedLong ? `Taking a while. Connecting your Elefin MT5 lets ${who} find you.` : 'Usually takes a few seconds.' };
 
-  const steps: Array<{ key: string; title: string; state: StepState; note: ReactNode; action?: ReactNode }> = [
-    {
-      key: 'partner', title: partner ? `Linked to ${partner.name}` : 'Link your partner',
-      state: partner ? (partner.status === 'ACTIVE' ? 'done' : 'bad') : 'now',
-      note: partner
-        ? (partner.status === 'ACTIVE' ? <>Code <b>{partner.code}</b></> : `${who}’s partner account is paused, so their clients can’t be confirmed right now.`)
-        : 'Use your partner’s link or type their code.',
-    },
-    { key: 'confirm', title: 'Confirmed as their Elefin client', ...confirm },
-    { key: 'trade', title: 'Keep trading', state: 'todo', note: `${min} closed trade${min === 1 ? '' : 's'} on Elefin every ${days} days keeps you in.` },
+  const tiles: Array<{ key: string; label: string; icon: ReactNode }> = [
+    { key: 'partner', label: partner ? (partner.code ?? who) : 'Partner', icon: <Handshake size={24} weight="bold" /> },
+    { key: 'confirm', label: 'Elefin', icon: <b className="pc-e">E</b> },
+    { key: 'trade', label: 'TRADElogs', icon: <LogoMark size={26} title="" /> },
   ];
+  const tileState = (i: number): StepState => (i < v.at ? 'done' : i === v.at ? v.state : 'todo');
 
   return (
-    <StatusCard testId="access-elefin-page" icon={SC_ICONS.shield} kicker="Partner clients only"
-      title="Get confirmed by your partner"
-      body="TRADElogs is for Elefin traders who joined through one of our partners. You’re in as soon as you’re confirmed as their client."
-      onSignOut={onSignOut}>
-      {loadErr && !d && <div className="au-stacts"><AuthError>{loadErr}</AuthError><button type="button" className="x-btn" onClick={() => void refresh()}>Try again</button></div>}
-      {!d && !loadErr && <div className="pc-sk" aria-busy aria-label="Loading" />}
-      {d && (
-        <>
-          <ol className="pc-steps" data-testid="partner-check-steps">
-            {steps.map((s, i) => (
-              <li key={s.key} className={`pc-step ${s.state}`} data-testid={`pc-${s.key}`} data-state={s.state}>
-                <span className="pc-i" aria-hidden>{s.state === 'done' ? '✓' : s.state === 'bad' ? '!' : i + 1}</span>
-                <div className="pc-t">
-                  <b>{s.title}</b>
-                  <span>{s.note}</span>
-                  {s.action && <div className="pc-a">{s.action}</div>}
+    <div className="v6 au-root au-st" data-testid="access-elefin-page">
+      <header className="au-sthd">
+        <Link href="/" className="au-logo" aria-label="TRADElogs home"><Logo height={24} /></Link>
+        <button type="button" onClick={onSignOut} className="x-btn x-btn--sm">Sign out</button>
+      </header>
+      <main className="au-center">
+        <section className={`pc-card t-${v.tone}`}>
+          {loadErr && !d && <div className="au-stacts"><AuthError>{loadErr}</AuthError><button type="button" className="x-btn" onClick={() => void refresh()}>Try again</button></div>}
+          {!d && !loadErr && <div className="pc-sk" aria-busy aria-label="Loading" />}
+          {d && (
+            <>
+              <ol className="pc-chain" style={{ '--at': v.at } as CSSProperties} data-testid="partner-check-steps" aria-label="Your access">
+                {tiles.map((t, i) => {
+                  const st = tileState(i);
+                  return (
+                    <li key={t.key} className={`pc-node ${st}${i === v.at ? ' on' : ''}${i === v.at && v.spin ? ' spin' : ''}`} data-testid={`pc-${t.key}`} data-state={st} style={{ '--i': i } as CSSProperties}>
+                      <span className="pc-tile">{t.icon}<i className="pc-badge" aria-hidden>{st === 'done' ? <Check size={11} weight="bold" /> : st === 'bad' ? <X size={10} weight="bold" /> : null}</i></span>
+                      <small>{t.label}</small>
+                    </li>
+                  );
+                })}
+              </ol>
+              <h1 className="pc-title">{v.title}</h1>
+              <p className="pc-sub">{v.sub}</p>
+
+              {!partner && d.canJoin && <JoinCode onJoined={a => { setD(a); setNote(''); }} />}
+              {note && <p className="pc-note" role="status">{note}</p>}
+
+              {partner && !confirmed && (
+                <div className="pc-acts">
+                  {!emailOk
+                    ? <Link href="/verify" className="pc-b pc-b--hi">Confirm email</Link>
+                    : <>
+                      {canAsk && (
+                        <button type="button" className="pc-b pc-b--hi" onClick={() => void checkAgain()} disabled={busy} data-testid="pc-check">{busy ? 'Checking…' : 'Check again'}</button>
+                      )}
+                      <button type="button" className={`pc-b${canAsk ? '' : ' pc-b--hi'}`} onClick={() => setConnecting(true)} data-testid="pc-connect">Connect Elefin MT5</button>
+                    </>}
                 </div>
-              </li>
-            ))}
-          </ol>
-          {!partner && d.canJoin && <JoinCode onJoined={a => { setD(a); setNote(''); }} />}
-          {note && <p className="pc-note" role="status">{note}</p>}
-          <div className="au-stacts">
-            {partner && !confirmed && canAsk && (
-              <button type="button" className="x-btn x-btn--hi x-btn--lg x-btn--full" onClick={() => void checkAgain()} disabled={busy || !emailOk} data-testid="pc-check">
-                {busy ? 'Checking…' : 'Check again'}
-              </button>
-            )}
-            {partner && !confirmed && (
-              <button type="button" className={`x-btn x-btn--full${canAsk ? '' : ' x-btn--hi x-btn--lg'}`} onClick={() => setConnecting(true)} data-testid="pc-connect">Connect Elefin MT5 account</button>
-            )}
-            <Link href="/access" className="x-link au-stlink" data-testid="pc-partner-page">{partner ? 'Open your partner page' : 'How partners work'}</Link>
-          </div>
-        </>
-      )}
+              )}
+
+              <footer className="pc-foot">
+                <span className="pc-chip"><ClockCountdown size={13} weight="bold" aria-hidden />{min} trade / {days} days keeps you in</span>
+                <Link href="/access" className="pc-link" data-testid="pc-partner-page">{partner ? 'Your partner page' : 'How partners work'}</Link>
+              </footer>
+            </>
+          )}
+        </section>
+      </main>
       {connecting && <ConnectBrokerModal initialBroker="Elefin" onClose={() => setConnecting(false)} onConnected={a => void onConnected(a)} />}
-    </StatusCard>
+    </div>
   );
 }
 
@@ -178,14 +191,14 @@ function JoinCode({ onJoined }: { onJoined: (d: ClientAccess) => void }) {
   }
   return (
     <form className="pc-join" onSubmit={submit}>
-      <label htmlFor="pc-code" className="pc-join-l">Partner code</label>
-      <div className="pc-join-r">
-        <input id="pc-code" className="x-input" value={code} onChange={ev => setCode(ev.target.value.toUpperCase())} placeholder="e.g. AYUSH"
-          autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={32} aria-invalid={err ? true : undefined} data-testid="pc-code" />
-        <button type="submit" className="x-btn x-btn--hi" disabled={busy || !code.trim()} data-testid="pc-join">{busy ? 'Linking…' : 'Link'}</button>
+      <div className={`pc-join-r${err ? ' is-err' : ''}`}>
+        <input id="pc-code" className="pc-code" value={code} onChange={ev => setCode(ev.target.value.toUpperCase())} placeholder="PARTNER CODE" aria-label="Partner code"
+          autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={32} aria-invalid={err ? true : undefined} data-testid="pc-code" autoFocus />
+        <button type="submit" className="pc-go" disabled={busy || !code.trim()} aria-label="Link partner" data-testid="pc-join">
+          {busy ? <span className="pc-spin" aria-hidden /> : <ArrowRight size={20} weight="bold" />}
+        </button>
       </div>
       {err && <AuthError>{err}</AuthError>}
-      <small className="pc-join-h">You can link a partner once, and it stays on your account.</small>
     </form>
   );
 }
