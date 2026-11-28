@@ -10,6 +10,7 @@ import { verificationOtpEmail, welcomeEmail, resetPasswordEmail } from './email/
 import { geocodeUserIfNeeded } from '../modules/me/location.service.js';
 import { attributeNewUser } from '../modules/partners/attribution.service.js';
 import { recordActivity } from '../modules/me/activity.service.js';
+import { bindBrowser, onEmailConfirmed, replacePendingSignup, type PendingSignupCtx } from './pending-signup.js';
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -68,6 +69,9 @@ export const auth = betterAuth({
           if (userId && 'twoFactorEnabled' in data && typeof data.twoFactorEnabled === 'boolean') {
             await recordActivity(userId, data.twoFactorEnabled ? 'two_factor_on' : 'two_factor_off', data.twoFactorEnabled ? 'Turned on two-factor sign-in' : 'Turned off two-factor sign-in', { ip: ctx?.context?.session?.session?.ipAddress, userAgent: ctx?.request?.headers.get('user-agent') });
           }
+          // An unconfirmed sign-up confirmed outside the browser that made it: wipe
+          // the password and referral it set (see pending-signup.ts).
+          if (data.emailVerified === true) return { data: { ...data, ...await onEmailConfirmed(data, ctx as unknown as PendingSignupCtx) } };
           return { data };
         },
       },
@@ -146,9 +150,18 @@ export const auth = betterAuth({
     },
   },
 
-  // Security events that change nothing in the user row (H7).
   hooks: {
+    // Verification links are never sent (codes only), and that path names no
+    // address for the pending sign-up check, so it stays shut.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === '/verify-email') throw new APIError('NOT_FOUND');
+    }),
     after: createAuthMiddleware(async (ctx) => {
+      // A failure here must not break sign-up. It fails safe: without the browser
+      // cookie, confirming the address later wipes what the registration set.
+      await pendingSignupAfter(ctx as unknown as PendingSignupCtx & { context: { returned?: unknown } })
+        .catch(err => logger.error('[auth] pending sign-up step failed', { path: ctx.path, err }));
+      // Security events that change nothing in the user row (H7).
       const userId = ctx.context.session?.user?.id;
       // Only what actually happened: a refused change (wrong password) isn't logged.
       if (!userId || ctx.context.returned instanceof APIError) return;
@@ -180,6 +193,30 @@ export const auth = betterAuth({
     }),
   ],
 });
+
+/**
+ * Pending sign-ups (see pending-signup.ts). Runs before the emailOTP plugin's
+ * after-hook, which sends the code.
+ */
+async function pendingSignupAfter(ctx: PendingSignupCtx & { context: { returned?: unknown } }): Promise<void> {
+  const returned = ctx.context.returned;
+  const raw = (ctx.body as { email?: unknown } | undefined)?.email;
+  if (typeof raw !== 'string') return;
+  const email = raw.trim().toLowerCase();
+
+  if (ctx.path === '/sign-up/email' && !(returned instanceof APIError)) {
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, emailVerified: true } });
+    if (!user || user.emailVerified) return;
+    // better-auth's answer for an existing address carries a made-up id.
+    const answeredId = (returned as { user?: { id?: unknown } } | null)?.user?.id;
+    if (answeredId !== user.id) await replacePendingSignup(ctx, user);
+    await bindBrowser(ctx, user.id);
+  } else if (ctx.path === '/sign-in/email' && returned instanceof APIError && returned.body?.code === 'EMAIL_NOT_VERIFIED') {
+    // Thrown only after the password checked out: this browser holds the latest registration.
+    const user = await prisma.user.findUnique({ where: { email }, select: { id: true, emailVerified: true } });
+    if (user && !user.emailVerified) await bindBrowser(ctx, user.id);
+  }
+}
 
 export type Auth = typeof auth;
 export type Session = typeof auth.$Infer.Session;

@@ -30,6 +30,7 @@ import { syncDueElefin } from './modules/partners/ib/elefin/sync.js';
 import { queueDueSyncs } from './modules/sync/sync.jobs.js';
 import { computeDueExcursions } from './modules/trade-data/excursion.job.js';
 import { ingestMacro } from './modules/macro/macro.service.js';
+import { purgeStalePendingSignups } from './lib/pending-signup.js';
 import { createElector } from './lib/leader.js';
 
 const MIN = 60_000;
@@ -131,6 +132,11 @@ export function startInProcessScheduler(): void {
   if (env.PARTNER_PROGRAM_ENABLED) every(15 * MIN, 'partner-access', runIbCycle);
   // Elefin partner API: each connected partner's clients every ELEFIN_SYNC_MINUTES, a few per tick.
   if (env.PARTNER_PROGRAM_ENABLED) every(5 * MIN, 'elefin-sync', () => syncDueElefin());
+
+  // Email sign-ups nobody confirmed within three days: deleted, so a squatted
+  // address frees up (and Google sign-in for it links again).
+  every(60 * MIN, 'pending-signups', () => purgeStalePendingSignups());
+  onceLeader('pending-signups:boot', () => purgeStalePendingSignups());
 
   // Warm the data shortly after boot so it's fresh without waiting a full interval.
   soon(4_000, dispatchReminders);
