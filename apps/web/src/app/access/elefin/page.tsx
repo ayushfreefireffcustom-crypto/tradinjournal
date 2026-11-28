@@ -44,6 +44,8 @@ export default function ElefinAccessPage() {
           setCheck(s.elefinCheck ?? 'api');
           setStatus(s);
           if (mockStay()) return;
+          // With the soft gate on, the popup over the app handles every locked state: go there.
+          if (s.gate) { router.replace('/dashboard'); return; }
           if (s.status === 'FULL_ACCESS') router.replace('/dashboard');
           if (s.status === 'INACTIVE') router.replace('/access/inactive');
           if (s.status === 'MAINTENANCE' && !s.isAdmin) router.replace('/maintenance');

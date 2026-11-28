@@ -14,6 +14,7 @@ import { invalidateAccessCache, primeAccessCache } from '@/lib/use-platform-acce
 import { ArrowRight, Check, ClockCountdown, Handshake, X } from '@phosphor-icons/react';
 import Logo from '@/components/logo';
 import LogoMark from '@/components/logo-mark';
+import { ElefinMark } from '@/components/v6/brand/elefin-mark';
 import { AuthError } from './auth-shell';
 import '@/styles/v6/tokens.css';
 import '@/styles/v6/components.css';
@@ -116,8 +117,8 @@ export default function PartnerCheck({ status, onSignOut }: { status: AccessStat
                 : { at: 1, state: 'now', tone: 'warn', spin: true, title: 'Checking with Elefin', sub: waitedLong ? `Taking a while. Connecting your Elefin MT5 lets ${who} find you.` : 'Usually takes a few seconds.' };
 
   const tiles: Array<{ key: string; label: string; icon: ReactNode }> = [
-    { key: 'partner', label: partner ? (partner.code ?? who) : 'Partner', icon: <Handshake size={24} weight="bold" /> },
-    { key: 'confirm', label: 'Elefin', icon: <b className="pc-e">E</b> },
+    { key: 'partner', label: partner ? who : 'Partner', icon: <Handshake size={24} weight="bold" /> },
+    { key: 'confirm', label: 'Elefin', icon: <ElefinMark size={30} /> },
     { key: 'trade', label: 'TRADElogs', icon: <LogoMark size={26} title="" /> },
   ];
   const tileState = (i: number): StepState => (i < v.at ? 'done' : i === v.at ? v.state : 'todo');
@@ -138,7 +139,7 @@ export default function PartnerCheck({ status, onSignOut }: { status: AccessStat
                 {tiles.map((t, i) => {
                   const st = tileState(i);
                   return (
-                    <li key={t.key} className={`pc-node ${st}${i === v.at ? ' on' : ''}${i === v.at && v.spin ? ' spin' : ''}`} data-testid={`pc-${t.key}`} data-state={st} style={{ '--i': i } as CSSProperties}>
+                    <li key={t.key} className={`pc-node pc-node--${t.key} ${st}${i === v.at ? ' on' : ''}${i === v.at && v.spin ? ' spin' : ''}`} data-testid={`pc-${t.key}`} data-state={st} style={{ '--i': i } as CSSProperties}>
                       <span className="pc-tile">{t.icon}<i className="pc-badge" aria-hidden>{st === 'done' ? <Check size={11} weight="bold" /> : st === 'bad' ? <X size={10} weight="bold" /> : null}</i></span>
                       <small>{t.label}</small>
                     </li>

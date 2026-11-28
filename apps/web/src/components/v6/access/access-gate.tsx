@@ -18,6 +18,7 @@ import { ArrowUpRight, Check, Handshake, Hourglass, LockSimple, LockSimpleOpen, 
 import { accessApi, type AccessGate as Gate, type AccessStatusDto } from '@/lib/access-api';
 import { ibApi } from '@/lib/ib-api';
 import LogoMark from '@/components/logo-mark';
+import { ElefinMark } from '@/components/v6/brand/elefin-mark';
 import '@/styles/v6/gate.css';
 
 type Tone = 'ok' | 'warn' | 'bad';
@@ -154,8 +155,8 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
           : reason === 'unconfirmed' ? { value: 'Not confirmed', state: 'now', ring: 'spin' }
             : gate.checkedAt ? { value: 'Not found', state: 'bad', ring: 'full' } : { value: 'No account yet', state: 'now', ring: 'none' };
   const rows: Row[] = [
-    { key: 'p', icon: <Handshake size={20} weight="bold" />, label: 'Partner', value: partner?.code ?? partner?.name ?? 'None yet', state: partner || finished ? 'done' : 'todo', ring: partner || finished ? 'full' : 'none' },
-    { key: 'e', icon: <b className="ag-e">E</b>, label: <>Elefin · <span className="ag-mail">{email}</span></>, ...elefin },
+    { key: 'p', icon: <Handshake size={20} weight="bold" />, label: 'Partner', value: partner?.name ?? partner?.code ?? 'None yet', state: partner || finished ? 'done' : 'todo', ring: partner || finished ? 'full' : 'none' },
+    { key: 'e', icon: <ElefinMark size={26} />, label: <>Elefin · <span className="ag-mail">{email}</span></>, ...elefin },
     {
       key: 'a', icon: finished ? <LockSimpleOpen size={20} weight="bold" /> : <LockSimple size={20} weight="bold" />, label: 'TRADElogs',
       value: finished ? 'Unlocked' : left != null ? <span className="ag-m">{clock(left)}</span> : 'Locked',
@@ -229,7 +230,7 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
           <ol className="ag-roll" style={{ '--active': active } as CSSProperties} aria-label="Your access">
             {rows.map((r, i) => (
               <li key={r.key} className={`ag-row s-${r.state}${i === active ? ' on' : ''}`} style={{ '--i': i } as CSSProperties}>
-                <span className="ag-tile">{r.icon}</span>
+                <span className={`ag-tile ag-tile--${r.key}`}>{r.icon}</span>
                 <span className="ag-rt"><small>{r.label}</small><b>{r.value}</b></span>
                 <Ring kind={r.ring} frac={r.frac} state={r.state} />
               </li>

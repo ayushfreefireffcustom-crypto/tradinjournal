@@ -66,7 +66,7 @@ html[data-theme=light] .v6 .ag-row.on { background: rgba(0, 0, 0, .025); }
 .v6 .ag-row.on .ag-tile { background: #F4F4F5; color: #0B0B0B; box-shadow: none; }
 html[data-theme=light] .v6 .ag-tile { background: linear-gradient(180deg, #F6F6F8, #ECECEF); color: #3F3F46; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .06); }
 html[data-theme=light] .v6 .ag-row.on .ag-tile { background: #111113; color: #fff; }
-.v6 .ag-e { font: 900 22px/1 var(--sans); letter-spacing: -.04em; }
+.v6 .ag-tile--e, .v6 .ag-row.on .ag-tile--e, html[data-theme=light] .v6 .ag-tile--e, html[data-theme=light] .v6 .ag-row.on .ag-tile--e { background: #0040E8; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2); }
 .v6 .ag-rt { min-width: 0; display: grid; gap: 2px; }
 .v6 .ag-rt small { font-size: var(--t2); color: #8A8A90; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v6 .ag-rt b { font-size: 28px; line-height: 1.12; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: inherit; }
@@ -113,11 +113,11 @@ html[data-theme=light] .v6 .ag-ring-t { stroke: rgba(0, 0, 0, .1); }
 html[data-theme=light] .v6 .ag-b--hi { background: #111113; color: #fff; }
 /* The Elefin link turns Elefin blue under the pointer; its arrow nudges out. */
 .v6 .ag-dlg .ag-b--elefin:hover:not(:disabled), .v6 .ag-dlg.t-bad .ag-acts .ag-b--elefin.ag-b--lo:first-child:hover {
-  background: #2F6BFF; color: #fff; box-shadow: 0 10px 28px -10px rgba(47, 107, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .14); filter: none;
+  background: #0040E8; color: #fff; box-shadow: 0 10px 28px -10px rgba(0, 64, 232, .9), inset 0 0 0 1px rgba(255, 255, 255, .14); filter: none;
 }
 .v6 .ag-b--elefin svg { transition: transform .2s var(--ease); }
 .v6 .ag-b--elefin:hover svg { transform: translate(2px, -2px); }
-.v6 .ag-b--elefin:focus-visible { outline-color: #2F6BFF; }
+.v6 .ag-b--elefin:focus-visible { outline-color: #0040E8; }
 html[data-theme=light] .v6 .ag-b--lo { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .18); }
 
 .v6 .ag-foot { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 20px; font-size: var(--t2); }
