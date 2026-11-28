@@ -1,18 +1,19 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { COUNTRIES } from '@/lib/countries';
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { COUNTRIES, DIAL_CODES, nationalPart, toE164 } from '@/lib/countries';
 import { locationApi, type PlaceSuggestion } from '@/lib/location-api';
-import { MapPin, SpinnerGap } from '@phosphor-icons/react';
+import { IdentificationCard, SpinnerGap } from '@phosphor-icons/react';
 import { useDialog } from '@/components/v6/ui/use-dialog';
 import '@/styles/v6/tokens.css';
 import '@/styles/v6/components.css';
 import '@/styles/v6/dialogs.css';
 
 interface Props {
-  initial?: { country?: string | null; city?: string | null; postalCode?: string | null };
+  initial?: { country?: string | null; city?: string | null; postalCode?: string | null; name?: string | null; phone?: string | null };
   onSaved: () => void;
-  /** When true, modal cannot be dismissed (blocking gate). */
+  /** When true, modal cannot be dismissed (blocking gate). The gate also asks for the
+   *  trader's name and phone; editing the location in Settings doesn't. */
   blocking?: boolean;
   title?: string;
   subtitle?: string;
@@ -97,21 +98,24 @@ function SuggestList({
 // The blocking gate's unsaved answers. The gate lives in the app shell, which
 // re-mounts when the page underneath redirects (a new user's /dashboard goes to
 // /brokers), so keep what they typed instead of wiping it mid-form.
-let gateDraft: { country: string; city: string; postalCode: string } | null = null;
+let gateDraft: { country: string; city: string; postalCode: string; name: string; phone: string } | null = null;
 
 export default function LocationForm({
   initial,
   onSaved,
   blocking = false,
-  title = 'Where do you trade from?',
-  subtitle = 'A quiet detail for product insights: country, city and postal code. Takes a moment.',
+  title = 'A few details first',
+  subtitle = 'Your name, a phone number and where you trade from. Takes a moment.',
   submitLabel = 'Continue',
 }: Props) {
   const draft = blocking ? gateDraft : null;
   const [country, setCountry] = useState(draft?.country ?? initial?.country?.toUpperCase() ?? '');
   const [city, setCity] = useState(draft?.city ?? initial?.city ?? '');
   const [postalCode, setPostalCode] = useState(draft?.postalCode ?? initial?.postalCode ?? '');
-  useEffect(() => { if (blocking) gateDraft = { country, city, postalCode }; }, [blocking, country, city, postalCode]);
+  const [name, setName] = useState(draft?.name ?? initial?.name ?? '');
+  const [phone, setPhone] = useState(draft?.phone ?? nationalPart(initial?.phone, initial?.country ?? ''));
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  useEffect(() => { if (blocking) gateDraft = { country, city, postalCode, name, phone }; }, [blocking, country, city, postalCode, name, phone]);
   // The gate can't be dismissed (no Esc), but focus starts inside it and stays there.
   const gateRef = useDialog({ open: blocking });
   const [busy, setBusy] = useState(false);
@@ -121,8 +125,14 @@ export default function LocationForm({
   const cityListId = useId();
   const postalListId = useId();
 
-  const canSubmit = country.length === 2 && city.trim().length > 0 && postalCode.trim().length > 0;
   const countryReady = country.length === 2;
+  const dial = DIAL_CODES[country] ?? '';
+  // A number typed with its own + keeps it; otherwise the country's code is shown in front.
+  const ownCode = /^\s*(\+|00)/.test(phone);
+  const e164 = blocking ? toE164(phone, country) : null;
+  const phoneBad = blocking && phone.trim().length > 0 && !e164;
+  const canSubmit = country.length === 2 && city.trim().length > 0 && postalCode.trim().length > 0
+    && (!blocking || (name.trim().length > 0 && !!e164));
 
   const citySuggest = useDebouncedSuggest('city', city, country, cityOpen && countryReady);
   const postalSuggest = useDebouncedSuggest('postal', postalCode, country, postalOpen && countryReady);
@@ -145,6 +155,7 @@ export default function LocationForm({
         country: country.toUpperCase(),
         city: city.trim(),
         postalCode: postalCode.trim(),
+        ...(blocking && e164 ? { name: name.trim(), phone: e164 } : {}),
       });
       if (blocking) gateDraft = null;
       onSaved();
@@ -157,6 +168,23 @@ export default function LocationForm({
 
   const fields = (
     <form onSubmit={submit} className="ac-loc" data-testid="location-form" autoComplete="off">
+      {blocking && (
+        <div className="x-field">
+          <label htmlFor="loc-name">Full name</label>
+          <input
+            id="loc-name"
+            required
+            value={name}
+            onChange={e => setName(e.target.value)}
+            maxLength={80}
+            placeholder="Your name"
+            className="x-input"
+            data-testid="location-name"
+            autoComplete="name"
+          />
+        </div>
+      )}
+
       <div className="x-field">
         <label htmlFor="loc-country">Country</label>
         <select
@@ -247,6 +275,36 @@ export default function LocationForm({
 
       {!countryReady && <p className="ac-loc-hint">Pick a country to unlock city and postal suggestions.</p>}
 
+      {blocking && (
+        <div className="x-field">
+          <label htmlFor="loc-phone">Phone</label>
+          <div className={`ac-tel${countryReady ? '' : ' is-off'}`}>
+            {dial && !ownCode && <span className="ac-tel-cc" style={{ '--cc': dial.length + 1 } as CSSProperties}>+{dial}</span>}
+            <input
+              id="loc-phone"
+              required
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={e => setPhone(e.target.value.replace(/[^\d+\s()-]/g, '').slice(0, 22))}
+              onBlur={() => setPhoneTouched(true)}
+              placeholder={countryReady ? 'Mobile number' : 'Select country first'}
+              disabled={!countryReady}
+              className="x-input"
+              data-testid="location-phone"
+              autoComplete="tel-national"
+              aria-invalid={phoneBad && phoneTouched}
+              aria-describedby={phoneBad && phoneTouched ? 'loc-phone-err' : undefined}
+            />
+          </div>
+          {phoneBad && phoneTouched && (
+            <span id="loc-phone-err" className="x-err">
+              {dial === '91' && !ownCode ? 'Enter your 10-digit mobile number.' : 'That doesn’t look like a full phone number.'}
+            </span>
+          )}
+        </div>
+      )}
+
       {error && (
         <div className="x-banner x-banner--err" role="alert"><span>{error}</span></div>
       )}
@@ -268,7 +326,7 @@ export default function LocationForm({
     <div className="v6 ac-portal">
       <div className="x-dialog-scrim ac-loc-scrim" role="dialog" aria-modal="true" aria-labelledby="location-gate-title" data-testid="location-gate-modal">
         <div ref={gateRef} className="x-dialog ac-loc-dlg">
-          <span className="ac-loc-ic" aria-hidden><MapPin size={22} weight="duotone" /></span>
+          <span className="ac-loc-ic" aria-hidden><IdentificationCard size={22} weight="duotone" /></span>
           <h2 id="location-gate-title">{title}</h2>
           <p className="ac-dlg-msg ac-loc-sub">{subtitle}</p>
           {fields}

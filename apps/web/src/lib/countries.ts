@@ -83,3 +83,44 @@ export function countryName(code: string | null | undefined): string {
   if (!code) return '—';
   return COUNTRIES.find(c => c.code === code.toUpperCase())?.name ?? code;
 }
+
+/** International dialling codes for the countries above (no plus sign). */
+export const DIAL_CODES: Record<string, string> = {
+  AF: '93', AL: '355', DZ: '213', AR: '54', AU: '61', AT: '43', BH: '973', BD: '880', BE: '32', BR: '55', BG: '359',
+  CA: '1', CL: '56', CN: '86', CO: '57', HR: '385', CY: '357', CZ: '420', DK: '45', EG: '20', EE: '372', FI: '358',
+  FR: '33', DE: '49', GH: '233', GR: '30', HK: '852', HU: '36', IS: '354', IN: '91', ID: '62', IE: '353', IL: '972',
+  IT: '39', JP: '81', JO: '962', KE: '254', KW: '965', LV: '371', LB: '961', LT: '370', LU: '352', MY: '60', MT: '356',
+  MX: '52', MA: '212', NP: '977', NL: '31', NZ: '64', NG: '234', NO: '47', OM: '968', PK: '92', PH: '63', PL: '48',
+  PT: '351', QA: '974', RO: '40', RU: '7', SA: '966', RS: '381', SG: '65', SK: '421', SI: '386', ZA: '27', KR: '82',
+  ES: '34', LK: '94', SE: '46', CH: '41', TW: '886', TH: '66', TR: '90', AE: '971', GB: '44', US: '1', VN: '84',
+};
+
+const E164 = /^\+[1-9]\d{6,14}$/;
+
+/** What the trader typed, as an international number (+919876543210), or null if it can't be one.
+ *  A number typed with its own + is taken as is; otherwise the country's code goes in front. */
+export function toE164(typed: string, country: string): string | null {
+  const raw = typed.trim();
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '');
+  const dial = DIAL_CODES[country.toUpperCase()];
+  let full: string;
+  if (raw.startsWith('+')) full = `+${digits}`;
+  else if (raw.startsWith('00')) full = `+${digits.replace(/^00/, '')}`;
+  else if (!dial) return null;
+  else {
+    const national = digits.replace(/^0+/, '');
+    // Indian mobiles are ten digits starting 6 to 9; the commonest typo is a missing digit.
+    if (dial === '91' && !/^[6-9]\d{9}$/.test(national)) return null;
+    if (national.length < 6) return null;
+    full = `+${dial}${national}`;
+  }
+  return E164.test(full) ? full : null;
+}
+
+/** The part of a stored number after the country's code, for showing it back in the field. */
+export function nationalPart(phone: string | null | undefined, country: string): string {
+  if (!phone) return '';
+  const dial = DIAL_CODES[country.toUpperCase()];
+  return dial && phone.startsWith(`+${dial}`) ? phone.slice(dial.length + 1) : phone;
+}

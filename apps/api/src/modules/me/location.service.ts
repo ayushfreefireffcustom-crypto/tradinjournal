@@ -17,6 +17,8 @@ export function toLocationDto(u: {
   lat: number | null;
   lng: number | null;
   locationUpdatedAt: Date | null;
+  name?: string | null;
+  phone?: string | null;
 }): UserLocationDto {
   return {
     country: u.country,
@@ -26,6 +28,9 @@ export function toLocationDto(u: {
     lng: u.lng,
     locationUpdatedAt: u.locationUpdatedAt?.toISOString() ?? null,
     complete: isLocationComplete(u),
+    name: u.name ?? null,
+    phone: u.phone ?? null,
+    contactComplete: !!(u.name?.trim() && u.phone?.trim()),
   };
 }
 
@@ -39,6 +44,8 @@ export async function getUserLocation(userId: string): Promise<UserLocationDto |
       lat: true,
       lng: true,
       locationUpdatedAt: true,
+      name: true,
+      phone: true,
     },
   });
   return u ? toLocationDto(u) : null;
@@ -58,6 +65,8 @@ export async function updateUserLocation(
       lat: coords?.lat ?? null,
       lng: coords?.lng ?? null,
       locationUpdatedAt: new Date(),
+      ...(input.name ? { name: input.name } : {}),
+      ...(input.phone ? { phone: input.phone } : {}),
     },
     select: {
       country: true,
@@ -66,6 +75,8 @@ export async function updateUserLocation(
       lat: true,
       lng: true,
       locationUpdatedAt: true,
+      name: true,
+      phone: true,
     },
   });
   return toLocationDto(updated);

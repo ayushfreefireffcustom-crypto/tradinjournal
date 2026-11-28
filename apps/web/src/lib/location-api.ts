@@ -6,12 +6,19 @@ export interface UserLocationDto {
   lng: number | null;
   locationUpdatedAt: string | null;
   complete: boolean;
+  name?: string | null;
+  phone?: string | null;
+  /** Name and phone both on file. Missing on an older API: treat as fine. */
+  contactComplete?: boolean;
 }
 
 export interface UpdateLocationInput {
   country: string;
   city: string;
   postalCode: string;
+  name?: string;
+  /** E.164, e.g. +919876543210. */
+  phone?: string;
 }
 
 export interface PlaceSuggestion {
