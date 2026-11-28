@@ -24,7 +24,8 @@ import '@/styles/v6/components.css';
 import '@/styles/v6/access.css';
 import '@/styles/v6/gate.css';
 import Tour from '@/components/v6/tour';
-import { useShellAccounts } from '@/lib/use-accounts';
+import { useBrokerCount, useShellAccounts } from '@/lib/use-accounts';
+import NoBrokerPreview, { NO_BROKER_PAGES } from '@/components/v6/no-broker-preview';
 import { perkFor, usePerks } from '@/lib/use-perks';
 import { LockedFeature } from '@/components/v6/account/locked-feature';
 import { getViewAs, type ViewAs } from '@/lib/view-as';
@@ -129,6 +130,9 @@ export default function AppShell({
   const gateRef = useRef(gateShown);
   gateRef.current = gateShown;
   const perks = usePerks(!!session?.session);
+  // Pages built from the trader's own trades: before MT5 is connected they show a preview.
+  const needsBroker = pathname in NO_BROKER_PAGES;
+  const brokerCount = useBrokerCount(needsBroker && !!session?.session);
 
   // Send signed-out visitors to sign in, remembering where they were headed.
   useEffect(() => {
@@ -196,7 +200,7 @@ export default function AppShell({
         onSync={onSync} syncing={syncing} syncedLabel={syncedAt ? `Synced ${timeAgo(syncedAt)}` : sel?.lastSyncAt ? `Synced ${timeAgo(sel.lastSyncAt)}` : null}
         actions={actions} onOpenSearch={() => setCmdk(true)} onSignOut={() => authClient.signOut()}
       >
-        {lockedPerk ? <LockedFeature label={lockedPerk.label} /> : children}
+        {lockedPerk ? <LockedFeature label={lockedPerk.label} /> : needsBroker && brokerCount === 0 ? <NoBrokerPreview path={pathname} /> : children}
       </Frame>
       </div>
       {gateShown && shownGate && user ? (

@@ -52,10 +52,11 @@ export default function AuthShell({ variant, top, children, testId, wide }: { va
           )}
         </div>
         {/* The product at work, flat in a window: SignalX reading a symbol and returning its call,
-            recorded from the app on demo data and looping (an animated WebP, ~200 KB). */}
+            recorded from the app on demo data at 1.5x and looping (an animated WebP, ~400 KB). It
+            is never drawn wider than it was recorded (1168 CSS px), so big screens don't blow it up. */}
         <figure className="au-win" aria-hidden>
           <div className="au-win-h"><span className="au-win-dots"><i /><i /><i /></span><span className="au-win-url">tradelogs.com/trader</span><span className="au-win-demo"><i />SignalX · demo data</span></div>
-          <div className="au-win-b"><img src="/landing/signalx-demo.webp" alt="" width={1004} height={800} decoding="async" /></div>
+          <div className="au-win-b"><img src="/landing/signalx-demo.webp?v=2" alt="" width={1168} height={900} decoding="async" /></div>
         </figure>
       </aside>
     </div>

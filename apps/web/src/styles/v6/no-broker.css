@@ -1,0 +1,43 @@
+/* No broker yet (components/v6/no-broker-preview.tsx): the page on demo data, fading into
+   the background, with one card in the gate family over it. */
+.v6.nb { position: relative; min-height: calc(100dvh - 120px); border-radius: 18px; overflow: hidden; }
+.v6 .nb-shot { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+.v6 .nb-img { display: block; width: 100%; height: auto; opacity: .55; filter: saturate(.85); }
+.v6 .nb-light { display: none; }
+html[data-theme=light] .v6 .nb-dark { display: none; }
+html[data-theme=light] .v6 .nb-light { display: block; opacity: .6; }
+.v6 .nb-shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg) 40%, transparent) 35%, var(--bg) 78%); }
+.v6 .nb-tag { position: absolute; top: 14px; right: 14px; z-index: 1; display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 80%, transparent); box-shadow: inset 0 0 0 1px var(--line-2); font-size: var(--t2); font-weight: 600; color: var(--mut);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.v6 .nb-tag i { width: 6px; height: 6px; border-radius: 50%; background: #F5A524; }
+
+.v6 .nb-card {
+  --tc: var(--g); position: relative; z-index: 2; width: min(440px, calc(100% - 32px)); margin: clamp(180px, 34vh, 340px) auto 48px; padding: 30px 28px 22px;
+  border-radius: 22px; text-align: center;
+  background: radial-gradient(120% 70% at 50% -20%, color-mix(in srgb, var(--tc) 16%, transparent), transparent 60%), var(--s1);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 24%, var(--line)), 0 40px 90px -30px rgba(0, 0, 0, .85);
+  animation: nb-in .5s .1s cubic-bezier(.2, .9, .25, 1.05) both;
+}
+html[data-theme=light] .v6 .nb-card { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 22%, var(--line)), 0 30px 70px -36px rgba(0, 0, 0, .35); }
+.v6 .nb-ic { width: 60px; height: 60px; margin: 0 auto 18px; border-radius: 50%; display: grid; place-items: center; color: var(--g-tx); background: color-mix(in srgb, var(--g) 12%, var(--s2));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--g) 70%, transparent), 0 0 0 7px color-mix(in srgb, var(--g) 10%, transparent); }
+.v6 .nb-card h2 { margin: 0; font-size: var(--t5); font-weight: 800; letter-spacing: -.04em; line-height: 1.12; text-wrap: balance; }
+.v6 .nb-card p { margin: 10px auto 0; max-width: 34ch; font-size: var(--t3); line-height: 1.5; color: var(--mut); text-wrap: pretty; }
+.v6 .nb-acts { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.v6 .nb-b { height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; font: 600 var(--t3)/1 var(--sans); text-decoration: none;
+  color: var(--tx); box-shadow: inset 0 0 0 1.5px var(--line-2); transition: box-shadow .2s, opacity .2s, transform .15s; }
+.v6 .nb-b:hover { box-shadow: inset 0 0 0 1.5px var(--mut); }
+.v6 .nb-b:active { transform: scale(.985); }
+.v6 .nb-b--hi { background: var(--hi); color: var(--inv); box-shadow: none; }
+.v6 .nb-b--hi:hover { box-shadow: none; opacity: .9; }
+.v6 .nb-b--hi svg { transition: transform .2s var(--ease); }
+.v6 .nb-b--hi:hover svg { transform: translateX(2px); }
+.v6 .nb-card small { display: block; margin-top: 14px; font-size: var(--t1); color: var(--dim); }
+@keyframes nb-in { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+@media (max-width: 560px) {
+  .v6 .nb-card { margin-top: 140px; padding: 26px 18px 18px; }
+  .v6 .nb-card h2 { font-size: var(--t4); }
+  .v6 .nb-acts { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .v6 .nb-card { animation: none; } }

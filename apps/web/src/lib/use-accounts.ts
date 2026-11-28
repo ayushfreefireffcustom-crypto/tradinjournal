@@ -10,7 +10,6 @@
 // a specific account on first load (it is then persisted like any selection).
 
 import { useCallback, useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
 import { api, type BrokerAccount } from '@/lib/api';
 
 const STORAGE_KEY = 'tradelogs.selectedAccountId';
@@ -60,24 +59,10 @@ export function useAccounts(initialIdOverride?: string | null) {
     return cache.accs.find(a => a.id === wanted)?.id ?? cache.accs[0]?.id ?? null;
   });
   const [loading, setLoading] = useState(() => !cache);
-  // Only a list that actually loaded may send someone to /brokers — a 401 or a
-  // network blip must not bounce a signed-out (or offline) user there.
-  const [loaded, setLoaded] = useState(() => !!cache);
-  const router = useRouter();
-  const pathname = usePathname();
 
-  // The journal requires at least one connected broker: zero-broker users are kept
-  // on /brokers (the only place they can fix that) until they connect one. The
-  // partner portal and admin pages work without a broker — many partners don't trade —
-  // and settings and notifications must stay reachable for exchange-only copy traders.
-  // /access too: a referred trader sees their partner and Elefin's email check before
-  // connecting MT5 (the page itself asks them to connect).
-  useEffect(() => {
-    const brokerFree = pathname === '/brokers' || pathname === '/settings' || pathname === '/notifications' || pathname === '/access' || pathname.startsWith('/partner') || pathname.startsWith('/admin');
-    if (loaded && !loading && accounts.length === 0 && !brokerFree) {
-      router.replace('/brokers');
-    }
-  }, [loaded, loading, accounts.length, pathname, router]);
+  // No broker yet is fine: every page opens. Pages that are built from the trader's own
+  // trades show a preview of themselves on demo data with a "Connect MT5" card instead
+  // (AppShell › NoBrokerPreview), so a new trader can look round the whole app first.
 
   // Initial load — read the persisted selection inside the effect (never during
   // render) so server and client first paint match.
@@ -92,7 +77,6 @@ export function useAccounts(initialIdOverride?: string | null) {
         const accs = await fetchAccounts();
         if (!alive) return;
         setAccountsState(accs);
-        setLoaded(true);
         const wanted = initialIdOverride ?? readStored();
         const resolved = accs.find(a => a.id === wanted)?.id ?? accs[0]?.id ?? null;
         setSelectedId(resolved);
@@ -161,4 +145,17 @@ export function useShellAccounts(on: boolean) {
   const selected = accs.find(a => a.id === selectedId) ?? accs[0] ?? null;
   const select = (a: BrokerAccount) => { writeStored(a.id); setSelectedId(a.id); };
   return { accounts: accs, selected, select };
+}
+
+/** How many brokers the trader has connected; null until the list has loaded (or failed). */
+export function useBrokerCount(on: boolean): number | null {
+  const [n, setN] = useState<number | null>(() => (on && cache ? cache.accs.length : null));
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    if (cache && Date.now() - cache.at < FRESH_MS) setN(cache.accs.length);
+    else fetchAccounts().then(l => { if (live) setN(l.length); }).catch(() => { /* unknown: show the page */ });
+    return () => { live = false; };
+  }, [on]);
+  return n;
 }
