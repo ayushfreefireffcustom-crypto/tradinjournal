@@ -135,8 +135,11 @@ export function startInProcessScheduler(): void {
 
   // Email sign-ups nobody confirmed within three days: deleted, so a squatted
   // address frees up (and Google sign-in for it links again).
-  every(60 * MIN, 'pending-signups', () => purgeStalePendingSignups());
-  onceLeader('pending-signups:boot', () => purgeStalePendingSignups());
+  // Permanent deletion, so only when PENDING_SIGNUP_PURGE is switched on.
+  if (env.PENDING_SIGNUP_PURGE) {
+    every(60 * MIN, 'pending-signups', () => purgeStalePendingSignups());
+    onceLeader('pending-signups:boot', () => purgeStalePendingSignups());
+  }
 
   // Warm the data shortly after boot so it's fresh without waiting a full interval.
   soon(4_000, dispatchReminders);
