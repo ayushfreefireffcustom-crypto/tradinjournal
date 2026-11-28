@@ -212,7 +212,7 @@ export default function AppShell({
       ) : previewing && deadline != null ? (
         <PreviewPill deadline={deadline} onOpen={() => setEarly(true)} />
       ) : null}
-      {!gateShown && <Tour />}
+      {!gateShown && !(needsBroker && brokerCount === 0) && <Tour />}
       {cmdk && (
         <CommandPalette
           pages={pages} accountId={sel?.id} onClose={() => setCmdk(false)} onGo={href => { setCmdk(false); router.push(href); }}

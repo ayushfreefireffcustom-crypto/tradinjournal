@@ -4,7 +4,7 @@
 // on demo data (a still captured from the app, dark and light), fading out, with one card
 // over it saying what fills in and a button to connect. Every other page works as usual.
 import Link from '@/components/v6/ui/link';
-import { ArrowRight, Plugs } from '@phosphor-icons/react';
+import { ArrowRight, LockSimple, Plugs } from '@phosphor-icons/react';
 import '@/styles/v6/no-broker.css';
 
 export const NO_BROKER_PAGES: Record<string, { title: string; line: string }> = {
@@ -28,14 +28,16 @@ export default function NoBrokerPreview({ path }: { path: string }) {
         <span className="nb-tag"><i />Demo data</span>
       </div>
       <section className="nb-card" aria-labelledby="nb-t">
-        <span className="nb-ic" aria-hidden><Plugs size={26} weight="duotone" /></span>
-        <h2 id="nb-t">{copy.title}</h2>
-        <p>{copy.line}</p>
-        <div className="nb-acts">
-          <Link href="/brokers" className="nb-b nb-b--hi" data-testid="no-broker-connect">Connect MT5<ArrowRight size={15} weight="bold" /></Link>
-          <Link href="/charts" className="nb-b">Explore charts</Link>
+        <span className="nb-ic" aria-hidden><Plugs size={24} weight="duotone" /></span>
+        <div className="nb-t">
+          <h2 id="nb-t">{copy.title}</h2>
+          <p>{copy.line}</p>
         </div>
-        <small>Read-only. TRADElogs can never trade or move funds.</small>
+        <div className="nb-acts">
+          <Link href="/charts" className="nb-b">Explore charts</Link>
+          <Link href="/brokers" className="nb-b nb-b--hi" data-testid="no-broker-connect">Connect MT5<ArrowRight size={15} weight="bold" /></Link>
+        </div>
+        <small className="nb-safe"><LockSimple size={12} weight="bold" aria-hidden />Read-only. TRADElogs can never trade or move funds.</small>
       </section>
     </div>
   );

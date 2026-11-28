@@ -6,6 +6,7 @@
 import Link from '@/components/v6/ui/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ArrowRight, X } from '@phosphor-icons/react';
 import { accountApi, type TourState } from '@/lib/account-api';
 import { TRADING_ENABLED } from '@/lib/features';
 
@@ -42,13 +43,16 @@ export default function Tour() {
   return (
     <div className="v6 tour-host">
     <aside className="tour" role="dialog" aria-label={`Tour: ${stop.title}`} data-testid="tour">
-      <span className="tour-step">Tour · {i + 1} of {TOUR.length}</span>
+      <div className="tour-bar" aria-hidden>{TOUR.map((s, k) => <i key={s.id} className={k < i || state.seen.includes(s.id) ? 'done' : k === i ? 'on' : ''} />)}</div>
+      <button type="button" className="tour-x" onClick={() => { save({ seen: [stop.id] }); setHidden(true); }} aria-label="Close" data-testid="tour-ok"><X size={14} weight="bold" /></button>
+      <span className="tour-step">{i + 1} of {TOUR.length}</span>
       <b>{stop.title}</b>
       <p>{stop.body}</p>
       <div className="tour-act">
-        <button type="button" className="tour-skip" onClick={() => save({ dismissed: true })} data-testid="tour-skip">Skip the tour</button>
-        <button type="button" className="x-btn x-btn--sm" onClick={() => { save({ seen: [stop.id] }); setHidden(true); }} data-testid="tour-ok">Got it</button>
-        {next && <Link className="x-btn x-btn--sm x-btn--hi" href={next.path} onClick={() => save({ seen: [stop.id] })} data-testid="tour-next">Next: {next.title}</Link>}
+        <button type="button" className="tour-skip" onClick={() => save({ dismissed: true })} data-testid="tour-skip">Skip tour</button>
+        {next
+          ? <Link className="tour-next" href={next.path} onClick={() => save({ seen: [stop.id] })} data-testid="tour-next">{next.title}<ArrowRight size={14} weight="bold" /></Link>
+          : <button type="button" className="tour-next" onClick={() => { save({ seen: [stop.id] }); setHidden(true); }}>Done</button>}
       </div>
     </aside>
     </div>
