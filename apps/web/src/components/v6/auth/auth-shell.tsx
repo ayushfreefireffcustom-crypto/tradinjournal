@@ -1,8 +1,8 @@
 'use client';
 
-// v6 auth layout: a quiet brand column (logo, one line about the screen, what
-// TRADElogs does) beside the form card. Phones get the form column alone with
-// the logo in its top bar.
+// v6 auth layout: the form on the left (logo, form, fine print), and on the right a
+// quiet panel with one line about the screen and the real product in a window.
+// Phones and tablets get the form column alone.
 import Link from '@/components/v6/ui/link';
 import type { ReactNode } from 'react';
 import Logo from '@/components/logo';
@@ -30,34 +30,33 @@ export default function AuthShell({ variant, top, children, testId, wide }: { va
   const c = COPY[variant];
   return (
     <div className="v6 au-root au-auth" data-testid={testId}>
-      <aside className="au-brand">
-        <div className="au-brand-in">
-          <Link href="/" className="au-logo" aria-label="TRADElogs home"><Logo height={28} /></Link>
-          <div className="au-pitch">
-            <h2>{c.h}</h2>
-            <p>{c.p}</p>
-            {variant === 'signup' && (
-              <ol className="au-steps">{STEPS.map((t, i) => <li key={t} className={i === 0 ? 'on' : ''}><i>{i + 1}</i>{t}</li>)}</ol>
-            )}
-          </div>
-          {/* The product, so the page shows what you're signing in to. Demo data. */}
-          <figure className="au-shot" aria-hidden>
-            <img src="/landing/dashboard-v5.jpg" alt="" width={2160} height={1350} decoding="async" />
-            <figcaption className="au-float"><span className="au-float-k">One thing to fix</span><b>No new entries after 15:00</b></figcaption>
-          </figure>
-          <div className="au-trust">{c.foot}</div>
-        </div>
-      </aside>
       <main className="au-col">
         <div className="au-bar">
           <Link href="/" className="au-logo" aria-label="TRADElogs home"><Logo height={24} /></Link>
           {top && <span>{top}</span>}
         </div>
         <div className="au-center">
-          <div className={`x-card au-card ${wide ? 'au-card--wide' : ''}`}>{children}</div>
+          <div className={`au-card ${wide ? 'au-card--wide' : ''}`}>
+            {children}
+            <div className="au-trust">{c.foot}</div>
+          </div>
         </div>
         <div className="au-fine"><span>© {new Date().getFullYear()} TRADElogs</span><Link href="/terms">Terms</Link><Link href="/privacy">Privacy</Link></div>
       </main>
+      <aside className="au-brand">
+        <div className="au-pitch">
+          <h2>{c.h}</h2>
+          <p>{c.p}</p>
+          {variant === 'signup' && (
+            <ol className="au-steps">{STEPS.map((t, i) => <li key={t}><i>{i + 1}</i>{t}</li>)}</ol>
+          )}
+        </div>
+        {/* The product itself, flat in a window, so the page shows what you're signing in to. Demo data. */}
+        <figure className="au-win" aria-hidden>
+          <div className="au-win-h"><span className="au-win-dots"><i /><i /><i /></span><span className="au-win-url">tradelogs.com/dashboard</span><span className="au-win-demo">Demo data</span></div>
+          <div className="au-win-b"><img src="/landing/dashboard-v6.jpg" alt="" width={2160} height={1350} decoding="async" /></div>
+        </figure>
+      </aside>
     </div>
   );
 }
