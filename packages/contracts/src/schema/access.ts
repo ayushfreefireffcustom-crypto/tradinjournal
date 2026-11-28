@@ -22,13 +22,14 @@ export type PlatformAccessStatusDto = z.infer<typeof platformAccessStatusSchema>
  * Soft gate state:
  *  preview  — in for `endsInSec` more seconds, then the popup locks the app (no partner,
  *             or Elefin said no to their partner);
- *  checking — joined through a partner; in while Elefin hasn't said no;
+ *  checking — joined through a partner; in while Elefin hasn't answered yet (for a
+ *             bounded time; after it they're blocked with reason `unconfirmed`);
  *  blocked  — the popup locks the app (status is ELEFIN_REQUIRED).
  */
 export const accessGateSchema = z.object({
   state: z.enum(['preview', 'checking', 'blocked']),
   /** Why it's blocked (or what blocks it once a preview ends). */
-  reason: z.enum(['not_registered', 'not_under_ib', 'on_hold']).nullable(),
+  reason: z.enum(['not_registered', 'not_under_ib', 'on_hold', 'unconfirmed']).nullable(),
   endsInSec: z.number().int().nullable(),
   previewMinutes: z.number().int(),
   partner: z.object({ name: z.string(), code: z.string().nullable() }).nullable(),

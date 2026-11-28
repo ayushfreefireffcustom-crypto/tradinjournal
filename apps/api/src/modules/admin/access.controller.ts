@@ -40,7 +40,10 @@ export async function handleCheckActivity(_req: Request, res: Response, next: Ne
 /** Public maintenance probe — no auth required. */
 export async function handlePublicMaintenance(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    ok(res, await getMaintenanceMode());
+    // Public: on/off and the message only. Who switched it (an admin's email) and when stay
+    // with the admin API.
+    const m = await getMaintenanceMode();
+    ok(res, { enabled: m.enabled, message: m.message, toggledBy: null, toggledAt: null });
   } catch (err) {
     next(err);
   }

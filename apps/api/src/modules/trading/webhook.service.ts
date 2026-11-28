@@ -156,6 +156,14 @@ export async function handleAlert(token: string, raw: unknown, ip: string | null
   const alert: TvAlert = parsed.data;
   const alertId = alert.id ?? null;
   if (!w.enabled) return reject(409, 'The webhook is switched off.', { alertId, payload: body });
+  // The desk and the API-key routes sit behind the access gate; so does this one. A close
+  // still goes through (it only reduces risk); a new order needs the owner to have access.
+  if (alert.action !== 'close') {
+    const owner = await prisma.user.findUnique({ where: { id: w.userId }, select: { email: true } });
+    const { assertPlatformAccess } = await import('../admin/access.service.js');
+    const allowed = owner?.email ? await assertPlatformAccess(w.userId, owner.email).then(() => true, () => false) : false;
+    if (!allowed) return reject(403, 'Your TRADElogs access is paused, so this alert wasn’t traded. Open the app to see why.', { alertId, payload: body });
+  }
 
   try {
     if (alert.action === 'close') {

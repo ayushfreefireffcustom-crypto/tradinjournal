@@ -188,8 +188,10 @@ async function connectionOf(partnerId: string, deps: { fetchImpl?: typeof fetch;
 export async function housePartner(): Promise<{ id: string; name: string; code: string } | null> {
   const code = env.ACCESS_HOUSE_PARTNER_CODE;
   if (!code) return null;
-  const pc = await prisma.partnerCode.findUnique({ where: { code }, select: { code: true, partner: { select: { id: true, status: true, user: { select: { name: true } } } } } });
-  if (!pc || pc.partner.status !== 'ACTIVE') return null;
+  // Only a partner's primary code counts: a primary code can't be released, so the house
+  // role can't pass to whoever claims a freed custom code later.
+  const pc = await prisma.partnerCode.findUnique({ where: { code }, select: { code: true, isPrimary: true, partner: { select: { id: true, status: true, user: { select: { name: true } } } } } });
+  if (!pc || !pc.isPrimary || pc.partner.status !== 'ACTIVE') return null;
   return { id: pc.partner.id, name: firstName(pc.partner.user.name), code: pc.code };
 }
 
@@ -224,9 +226,16 @@ export interface HouseCandidate { userId: string; email: string; partner: { id: 
 export async function houseCandidates(houseId: string, now: Date, limit: number): Promise<HouseCandidate[]> {
   if (limit <= 0) return [];
   const out: HouseCandidate[] = [];
-  const keyless = await prisma.partner.findMany({
-    where: { status: 'ACTIVE', id: { not: houseId }, ibBrokers: { none: { broker: ELEFIN_BROKER, method: 'API', apiKey: { not: null } } } },
-    select: { id: true, user: { select: { name: true } } },
+  // Partners the scheduled sync won't cover: no key, a key that was never checked, or a
+  // paused one. (Same test as syncDueElefin, so every active partner is in exactly one set.)
+  const active = await prisma.partner.findMany({
+    where: { status: 'ACTIVE', id: { not: houseId } },
+    select: { id: true, user: { select: { name: true } }, ibBrokers: { where: { broker: ELEFIN_BROKER }, select: { method: true, apiKey: true, apiConfig: true } } },
+  });
+  const keyless = active.filter(p => {
+    const b = p.ibBrokers[0];
+    const cfg = b && b.method === 'API' && b.apiKey ? elefinConfigOf(b) : null;
+    return !cfg || !!cfg.pausedAt;
   });
   for (const p of keyless) {
     if (out.length >= limit) break;
@@ -263,7 +272,20 @@ export async function houseCandidates(houseId: string, now: Date, limit: number)
 const inflight = new Set<string>();
 const recent = new Map<string, number>();
 const COOLDOWN_MS = 10 * 60_000;
-export function resetLookupCooldowns(): void { recent.clear(); }
+// One-off lookups spend the same Elefin budget as the scheduled sync, and it's someone
+// else's key (the trader's partner, or the IB's). The per-trader cooldown alone lets a
+// crowd of accounts use it up, so each key also gets a per-minute cap; past it a lookup
+// is skipped and the scheduled sync picks the trader up.
+const ON_DEMAND_PER_MIN = Math.max(5, Math.floor(ELEFIN_LIMITS.perMinute / 3));
+const onDemand = new Map<string, number[]>();
+function takeOnDemand(keyOwnerId: string, now = Date.now()): boolean {
+  const used = (onDemand.get(keyOwnerId) ?? []).filter(t => t > now - 60_000);
+  if (used.length >= ON_DEMAND_PER_MIN) { onDemand.set(keyOwnerId, used); return false; }
+  used.push(now);
+  onDemand.set(keyOwnerId, used);
+  return true;
+}
+export function resetLookupCooldowns(): void { recent.clear(); onDemand.clear(); }
 
 /**
  * Looks one trader up, if their email is confirmed: a referred trader with their active
@@ -290,7 +312,9 @@ export async function lookupTrader(
     if (!ref && (!house || user.partner)) return 'skipped';
     const conn = (ref ? await connectionOf(ref.partnerId, deps) : null) ?? (house ? await connectionOf(house.id, deps) : null);
     if (!conn) return 'skipped';
+    if (!takeOnDemand(conn.partnerId)) return 'skipped';
     recent.set(userId, Date.now());
+    if (recent.size > 20_000) { const old = Date.now() - COOLDOWN_MS; for (const [k, t] of recent) if (t < old) recent.delete(k); }
     const email = user.email.trim().toLowerCase();
     const fact = await lookupEmail(conn.client, email);
     if (ref) return await applyFact({ userId, partnerId: ref.partnerId, partnerName: firstName(ref.partner.user.name), email }, fact);

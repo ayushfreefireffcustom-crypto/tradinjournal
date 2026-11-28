@@ -251,8 +251,13 @@ export async function joinPartner(user: { id: string; email: string }, code: str
   await logEvent({ kind: 'referral.late_code', partnerId: hit.partner.id, userId: user.id, message: `Joined with code ${hit.code} after signup` });
   await verifyUser(user.id, { userEmail: user.email });
   await recomputeUser(user.id);
-  // The partner may have connected Elefin: ask it about this trader (in the background).
-  void import('./elefin/verify.js').then(m => m.queueElefinLookup(user.id)).catch(() => {});
+  // Ask Elefin about this trader now and wait for the answer (a few seconds at most), with
+  // no cooldown: the first-visit lookup a few minutes ago must not make this one a no-op,
+  // and a trader who typed a code while locked must not get in on "still checking".
+  await Promise.race([
+    import('./elefin/verify.js').then(m => m.lookupTrader(user.id, {}, { cooldownMs: 0 })),
+    new Promise(resolve => setTimeout(resolve, 8000)),
+  ]).catch(() => {});
   return clientAccess(user.id, user.email);
 }
 

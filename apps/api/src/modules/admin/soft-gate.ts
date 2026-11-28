@@ -3,7 +3,10 @@
 //   - no partner: once their free preview (ACCESS_PREVIEW_MINUTES from the first visit)
 //     is over, until Elefin confirms them under the IB;
 //   - joined through a partner: once Elefin has said they aren't under the IB (or their
-//     account there is on hold) and their preview is over. Until Elefin answers, they're in.
+//     account there is on hold) and their preview is over. While Elefin hasn't answered
+//     they're in, but only for ACCESS_CHECK_GRACE_MINUTES from their first visit, and
+//     only if they were linked to the partner before their preview ran out: a trader who
+//     types a partner code after being locked stays locked until Elefin confirms them.
 // This file only decides; access.service gathers the facts and applies the answer.
 import type { AccessGateDto } from '@tradinjournal/contracts';
 
@@ -22,6 +25,10 @@ export interface SoftGateFacts {
   verdict: { status: string; signal: string | null } | null;
   checkedAt: number | null;
   signupUrl: string | null;
+  /** How long "no answer from Elefin yet" lets a referred trader in, from their first visit. */
+  checkGraceMinutes: number;
+  /** When they were linked to that partner (signup, or a code typed later). */
+  linkedAt: number | null;
 }
 
 export interface SoftGateDecision {
@@ -47,7 +54,13 @@ export function decideSoftGate(f: SoftGateFacts): SoftGateDecision {
       if (left > 0) return { pass: true, gate: { ...base, state: 'preview', reason, endsInSec: Math.ceil(left / 1000) } };
       return { pass: false, gate: { ...base, state: 'blocked', reason, endsInSec: null } };
     }
-    return { pass: true, gate: { ...base, state: 'checking', reason: null, endsInSec: null } };
+    // No answer yet (never asked, pending, or waiting for a manual review). Elefin is asked
+    // within seconds of signup, so this is short; it must not be a way in on its own.
+    const previewEnd = start + f.previewMinutes * 60_000;
+    const lateCode = f.linkedAt != null && f.linkedAt > previewEnd;
+    const graceLeft = start + Math.max(f.previewMinutes, f.checkGraceMinutes) * 60_000 - f.now;
+    if (!lateCode && graceLeft > 0) return { pass: true, gate: { ...base, state: 'checking', reason: null, endsInSec: null } };
+    return { pass: false, gate: { ...base, state: 'blocked', reason: 'unconfirmed', endsInSec: null } };
   }
   if (left > 0) {
     return { pass: true, gate: { ...base, state: 'preview', reason: 'not_registered', endsInSec: Math.ceil(left / 1000) } };

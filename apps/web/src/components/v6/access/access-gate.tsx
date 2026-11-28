@@ -4,7 +4,9 @@
 // a blur but can't be used (AppShell makes it inert). It locks for one of three reasons:
 //   not_registered — no partner, and the free preview is over;
 //   not_under_ib   — joined through a partner, but Elefin doesn't list them under the IB;
-//   on_hold        — listed under the IB, but Elefin has the account suspended or inactive.
+//   on_hold        — listed under the IB, but Elefin has the account suspended or inactive;
+//   unconfirmed    — linked to a partner, but Elefin hasn't confirmed them yet (a code typed
+//                    after the preview ended, or no answer within the grace period).
 // The preview pill opens the same popup early (closable then).
 // Drawn like the Partner access page: one small honest window of where they stand, with a
 // dark bar at the bottom; heavy short headline, black pill buttons. No icon circles, no glow.
@@ -101,6 +103,8 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
         ? { tone: 'bad', text: 'Still on hold at Elefin.' }
         : reason === 'not_under_ib'
           ? { tone: 'bad', text: <>Elefin still doesn’t list <b>{email}</b> under us.</> }
+          : reason === 'unconfirmed'
+            ? { tone: 'mut', text: <>Elefin hasn’t confirmed <b>{email}</b> under us yet. We keep checking.</> }
           : { tone: 'mut', text: 'Not listed yet. A new Elefin account can take a few minutes to show up; we keep checking.' });
     } catch (e) {
       if (alive.current) setNote({ tone: 'bad', text: e instanceof Error ? e.message : 'Couldn’t reach Elefin. Try again in a minute.' });
@@ -113,7 +117,7 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
     const s = await onRefresh();
     if (!alive.current) return;
     if (s && isIn(s)) { setDone({ via: 'code', status: s }); setNote(null); setCodeOpen(false); }
-    else setNote({ tone: 'mut', text: 'Linked. Elefin is being asked about you now.' });
+    else setNote({ tone: 'mut', text: 'Linked. Elefin hasn’t confirmed you under us yet, so the app stays locked until it does.' });
   }
 
   function finish() {
@@ -139,6 +143,12 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
       { key: 'e', title: 'Under our IB at Elefin', sub: email, state: 'done' },
       { key: 'a', title: 'Active at Elefin', sub: 'Suspended or inactive right now', state: 'bad', value: <span className="axchip ag-chip-bad">On hold</span> },
     ];
+  } else if (reason === 'unconfirmed') {
+    rows = [
+      { key: 'p', title: `Linked to ${partner?.name ?? 'your partner'}`, sub: partner?.code ? `Code ${partner.code}` : '', state: 'done' },
+      { key: 'e', title: 'Under our IB at Elefin', sub: email, state: 'now', value: <span className="axchip">Not confirmed yet</span> },
+      { key: 'o', title: 'No Elefin account yet?', sub: 'Open it through our link, same email', state: 'todo', value: openChip },
+    ];
   } else if (reason === 'not_under_ib') {
     rows = [
       { key: 'p', title: `Linked to ${partner?.name ?? 'your partner'}`, sub: partner?.code ? `Code ${partner.code}` : '', state: 'done' },
@@ -161,14 +171,16 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
     ? 'Confirmed'
     : mode === 'preview'
       ? <>Free preview · <span className="ag-m">{left != null ? clock(left) : ''}</span> left</>
-      : reason === 'not_registered' ? 'Free preview ended' : reason === 'on_hold' ? 'Account on hold' : 'Not under our IB';
+      : reason === 'not_registered' ? 'Free preview ended' : reason === 'on_hold' ? 'Account on hold' : reason === 'unconfirmed' ? 'Waiting on Elefin' : 'Not under our IB';
   const title = finished
     ? <>You’re <em>in</em>.</>
     : reason === 'not_registered'
       ? <>You’re not registered <em>with&nbsp;us</em> yet.</>
       : reason === 'not_under_ib'
         ? <>Your Elefin account isn’t <em>under&nbsp;us</em>.</>
-        : <>Your Elefin account is on&nbsp;hold.</>;
+        : reason === 'unconfirmed'
+          ? <>We couldn’t <em>confirm</em> you&nbsp;yet.</>
+          : <>Your Elefin account is on&nbsp;hold.</>;
   const lede = finished
     ? finished.via === 'code'
       ? <>You’re linked to {partner?.name ?? 'your partner'}. Elefin confirms in the background; keep going.</>
@@ -177,6 +189,8 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
       ? <>Open your Elefin account under TRADElogs and the whole platform is free for you.</>
       : reason === 'not_under_ib'
         ? <>Elefin doesn’t list your email under our IB. Open your account through our link, with this email, and TRADElogs unlocks free.</>
+        : reason === 'unconfirmed'
+          ? <>Elefin hasn’t confirmed this email under our IB yet. Already have your account under us? Check again. If not, open one through our link.</>
         : <>You’re under {partner?.name ?? 'us'} at Elefin, but the account is suspended or inactive. Access comes back once it’s active.</>;
 
   // ── Actions ──

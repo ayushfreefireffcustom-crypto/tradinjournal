@@ -3,7 +3,8 @@ import { decideSoftGate, type SoftGateFacts } from '../soft-gate.js';
 
 const NOW = Date.parse('2026-11-27T12:00:00Z');
 const facts = (over: Partial<SoftGateFacts> = {}): SoftGateFacts => ({
-  now: NOW, previewMinutes: 3, previewStartedAt: null, partner: null, verdict: null, checkedAt: null, signupUrl: 'https://example.test/join', ...over,
+  now: NOW, previewMinutes: 3, previewStartedAt: null, partner: null, verdict: null, checkedAt: null, signupUrl: 'https://example.test/join',
+  checkGraceMinutes: 60, linkedAt: null, ...over,
 });
 
 describe('decideSoftGate', () => {
@@ -25,15 +26,36 @@ describe('decideSoftGate', () => {
     expect(d.gate).toMatchObject({ state: 'blocked', reason: 'not_registered', endsInSec: null });
   });
 
-  it('partner, not asked yet: in while checking, however long ago they arrived', () => {
-    const d = decideSoftGate(facts({ partner: { name: 'Amrev', code: 'AMREVX' }, previewStartedAt: NOW - 86_400_000 }));
-    expect(d.pass).toBe(true);
-    expect(d.gate).toMatchObject({ state: 'checking', reason: null, partner: { name: 'Amrev', code: 'AMREVX' } });
+  it('partner, not asked yet: in while checking, for the grace period from their first visit', () => {
+    const p = { name: 'Amrev', code: 'AMREVX' };
+    const first = decideSoftGate(facts({ partner: p }));
+    expect(first.pass).toBe(true);
+    expect(first.gate).toMatchObject({ state: 'checking', reason: null, partner: p });
+    // 59 minutes in (past the 3-minute preview, inside the 60-minute grace): still in.
+    expect(decideSoftGate(facts({ partner: p, previewStartedAt: NOW - 59 * 60_000, linkedAt: NOW - 59 * 60_000 })).pass).toBe(true);
   });
 
-  it('partner, Elefin pending or manual review: still in', () => {
+  it('partner, still no answer after the grace period: locked as unconfirmed', () => {
+    for (const ago of [60 * 60_000, 86_400_000]) {
+      const d = decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, previewStartedAt: NOW - ago, linkedAt: NOW - ago }));
+      expect(d.pass).toBe(false);
+      expect(d.gate).toMatchObject({ state: 'blocked', reason: 'unconfirmed', endsInSec: null });
+    }
+  });
+
+  it('a partner code typed after the preview ran out does not let them back in', () => {
+    // First visit 5 minutes ago, preview (3 min) over, code entered a second ago, Elefin not asked yet.
+    const d = decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, previewStartedAt: NOW - 5 * 60_000, linkedAt: NOW - 1000 }));
+    expect(d.pass).toBe(false);
+    expect(d.gate).toMatchObject({ state: 'blocked', reason: 'unconfirmed' });
+    // The same code typed while the preview was still running is an ordinary referral.
+    expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, previewStartedAt: NOW - 5 * 60_000, linkedAt: NOW - 4 * 60_000 })).pass).toBe(true);
+  });
+
+  it('partner, Elefin pending or manual review: in during the grace period, locked after', () => {
     for (const status of ['PENDING', 'MANUAL_REVIEW']) {
       expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status, signal: null } })).pass).toBe(true);
+      expect(decideSoftGate(facts({ partner: { name: 'A', code: 'A' }, verdict: { status, signal: null }, previewStartedAt: NOW - 61 * 60_000 })).gate).toMatchObject({ state: 'blocked', reason: 'unconfirmed' });
     }
   });
 

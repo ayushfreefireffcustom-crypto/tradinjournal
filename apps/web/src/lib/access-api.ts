@@ -30,7 +30,7 @@ export interface AccessStatusDto {
  */
 export interface AccessGate {
   state: 'preview' | 'checking' | 'blocked';
-  reason: 'not_registered' | 'not_under_ib' | 'on_hold' | null;
+  reason: 'not_registered' | 'not_under_ib' | 'on_hold' | 'unconfirmed' | null;
   endsInSec: number | null;
   previewMinutes: number;
   partner: { name: string; code: string | null } | null;

@@ -12,6 +12,7 @@ const env = {
   ACCESS_REFERRAL_OPEN: true,
   ACCESS_SOFT_GATE: true,
   ACCESS_PREVIEW_MINUTES: 3,
+  ACCESS_CHECK_GRACE_MINUTES: 60,
   ACCESS_ELEFIN_SIGNUP_URL: 'https://example.test/join' as string | undefined,
   ADMIN_EMAILS_LIST: ['admin@test.com'],
   MACRO_ADMIN_EMAILS_LIST: [],
@@ -25,6 +26,7 @@ let grants: { email: string }[] = [];
 let referrals: Record<string, string> = {};
 let partnerStatus: Record<string, string> = {};
 let partnerOf: Record<string, string> = {};
+let linkedAt: Record<string, Date> = {};
 let verifs: { userId: string; partnerId: string; broker: string; status: string; signal?: string | null; checkedAt?: Date | null }[] = [];
 const queueElefinLookup = vi.fn();
 const lookupTrader = vi.fn(async () => 'skipped');
@@ -45,9 +47,9 @@ vi.mock('@tradinjournal/db', () => ({
         rows.set(where.userId, next);
         return next;
       }),
-      updateMany: vi.fn(async ({ where, data }: { where: { userId: string; previewStartedAt?: null }; data: Partial<Row> }) => {
+      updateMany: vi.fn(async ({ where, data }: { where: { userId: string; previewStartedAt?: null; source?: string }; data: Partial<Row> }) => {
         const r = rows.get(where.userId);
-        if (!r || (where.previewStartedAt === null && r.previewStartedAt)) return { count: 0 };
+        if (!r || (where.previewStartedAt === null && r.previewStartedAt) || (where.source !== undefined && r.source !== where.source)) return { count: 0 };
         rows.set(where.userId, { ...r, ...data });
         return { count: 1 };
       }),
@@ -56,7 +58,7 @@ vi.mock('@tradinjournal/db', () => ({
     referral: {
       findUnique: vi.fn(async ({ where }: { where: { userId: string } }) => {
         const p = referrals[where.userId];
-        return p ? { partnerId: p, code: 'OLD', partner: { status: partnerStatus[p], user: { name: 'Amrev Partner' }, codes: [{ code: 'AMREVX' }] } } : null;
+        return p ? { partnerId: p, code: 'OLD', attributedAt: linkedAt[where.userId] ?? new Date(Date.now() - 30 * 86_400_000), partner: { status: partnerStatus[p], user: { name: 'Amrev Partner' }, codes: [{ code: 'AMREVX' }] } } : null;
       }),
     },
     clientVerification: {
@@ -84,7 +86,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('soft gate', () => {
   beforeEach(() => {
-    rows.clear(); grants = []; referrals = {}; partnerStatus = { p1: 'ACTIVE', pz: 'SUSPENDED' }; partnerOf = {}; verifs = [];
+    rows.clear(); grants = []; referrals = {}; linkedAt = {}; partnerStatus = { p1: 'ACTIVE', pz: 'SUSPENDED' }; partnerOf = {}; verifs = [];
     env.ACCESS_SOFT_GATE = true; env.ELEFIN_VERIFY_MODE = 'partner'; env.ACCESS_ELEFIN_SIGNUP_URL = 'https://example.test/join';
     queueElefinLookup.mockClear();
   });
@@ -115,6 +117,38 @@ describe('soft gate', () => {
     expect(s.status).toBe('FULL_ACCESS');
     expect(s.gate).toMatchObject({ state: 'checking', partner: { name: 'Amrev', code: 'AMREVX' } });
     expect(rows.get('u3')?.previewStartedAt).toBeInstanceOf(Date); // their preview starts too
+  });
+
+  it('partner: no answer from Elefin after the grace period locks them (unconfirmed)', async () => {
+    referrals = { u13: 'p1' };
+    rows.set('u13', { ...blank('u13'), previewStartedAt: new Date(Date.now() - 61 * 60_000) });
+    const s = await get('u13');
+    expect(s.status).toBe('ELEFIN_REQUIRED');
+    expect(s.gate).toMatchObject({ state: 'blocked', reason: 'unconfirmed' });
+    await expect(svc.assertPlatformAccess('u13', 'u13@test.com')).rejects.toMatchObject({ code: 'ACCESS_ELEFIN_REQUIRED' });
+  });
+
+  it('a locked trader who types a partner code stays locked until Elefin answers', async () => {
+    referrals = { u14: 'p1' };
+    rows.set('u14', { ...blank('u14'), previewStartedAt: new Date(Date.now() - 5 * 60_000) });
+    linkedAt = { u14: new Date(Date.now() - 2000) };
+    const s = await get('u14');
+    expect(s.status).toBe('ELEFIN_REQUIRED');
+    expect(s.gate).toMatchObject({ state: 'blocked', reason: 'unconfirmed', partner: { name: 'Amrev' } });
+  });
+
+  it('a preview pass tells the middleware when it ends', async () => {
+    rows.set('u15', { ...blank('u15'), previewStartedAt: new Date(Date.now() - 170_000) });
+    const ms = await svc.assertPlatformAccess('u15', 'u15@test.com');
+    expect(ms).toBeGreaterThan(0);
+    expect(ms).toBeLessThanOrEqual(10_000);
+  });
+
+  it('a revoked grant takes its copied "verified" with it on the next check', async () => {
+    rows.set('u16', { ...blank('u16'), source: 'MANUAL_GRANT', elefinStatus: 'VERIFIED', activityStatus: 'ACTIVE', previewStartedAt: new Date(Date.now() - 10 * 60_000) });
+    const s = await get('u16'); // no live grant for u16@test.com
+    expect(rows.get('u16')).toMatchObject({ source: null, elefinStatus: 'PENDING' });
+    expect(s.status).toBe('ELEFIN_REQUIRED');
   });
 
   it('partner: Elefin says no, but they get their 3 minutes first', async () => {

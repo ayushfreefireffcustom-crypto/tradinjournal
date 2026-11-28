@@ -258,6 +258,10 @@ const envSchema = z.object({
     .default('false')
     .transform(v => v.toLowerCase() === 'true' || v === '1'),
   ACCESS_PREVIEW_MINUTES: z.coerce.number().int().min(1).max(1440).default(3),
+  // How long a trader who signed up through a partner is let in while Elefin hasn't
+  // answered about them yet, counted from their first visit. After it they're locked
+  // (reason "unconfirmed") until Elefin answers. A normal check takes seconds.
+  ACCESS_CHECK_GRACE_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
   // The partner whose Elefin key stands for the whole IB: traders without a partner, or
   // whose partner has no key, are looked up with it. Matched traders are linked to it.
   ACCESS_HOUSE_PARTNER_CODE: z.string().trim().toUpperCase().optional(),

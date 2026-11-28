@@ -114,7 +114,9 @@ export function createApp(): Express {
     };
     try {
       const { getMaintenanceMode } = await import('./modules/admin/settings.service.js');
-      maintenance = await getMaintenanceMode();
+      // /health is public: never the admin's email or the time of the switch.
+      const m = await getMaintenanceMode();
+      maintenance = { enabled: m.enabled, message: m.message, toggledBy: null, toggledAt: null };
     } catch (err) {
       logger.warn('[health] maintenance check failed', { err });
     }

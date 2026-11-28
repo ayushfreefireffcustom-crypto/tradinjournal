@@ -431,14 +431,23 @@ export async function revokeGrant(
 
   const user = await prisma.user.findUnique({ where: { email: row.email }, select: { id: true } });
   if (user) {
-    // Only clear MANUAL_GRANT rows — do not wipe a real Elefin verification.
+    // Only MANUAL_GRANT rows: their "verified" and "active" were copied from the grant, so
+    // they go with it. Real evidence (an Elefin confirmation) is derived again on the next
+    // check; a row verified some other way is left alone.
     await prisma.userAccess.updateMany({
       where: { userId: user.id, source: 'MANUAL_GRANT' },
       data: {
         source: null,
+        elefinStatus: 'PENDING',
+        elefinVerifiedAt: null,
+        activityStatus: 'UNKNOWN',
+        activityCheckedAt: null,
         lastDeniedReason: 'Manual grant revoked',
       },
     });
+    // The gate remembers a pass for a minute: forget this user's now.
+    const { clearAccessPassFor } = await import('../../http/middleware/require-platform-access.js');
+    clearAccessPassFor(user.id);
   }
 
   await logAdminAction({

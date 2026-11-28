@@ -154,7 +154,7 @@ async function softGate(row: UserAccess): Promise<{ pass: boolean; gate: AccessG
   const userId = row.userId;
   const ref = await prisma.referral.findUnique({
     where: { userId },
-    select: { partnerId: true, code: true, partner: { select: { status: true, user: { select: { name: true } }, codes: { where: { isPrimary: true }, select: { code: true }, take: 1 } } } },
+    select: { partnerId: true, code: true, attributedAt: true, partner: { select: { status: true, user: { select: { name: true } }, codes: { where: { isPrimary: true }, select: { code: true }, take: 1 } } } },
   });
   const partner = ref?.partner.status === 'ACTIVE'
     ? { name: ref.partner.user.name.trim().split(/\s+/)[0] || ref.partner.user.name, code: ref.partner.codes[0]?.code ?? ref.code ?? null }
@@ -183,6 +183,8 @@ async function softGate(row: UserAccess): Promise<{ pass: boolean; gate: AccessG
     verdict: verdict ? { status: verdict.status, signal: verdict.signal } : null,
     checkedAt: (partner ? verdict?.checkedAt : row.elefinCheckedAt)?.getTime() ?? null,
     signupUrl: env.ACCESS_ELEFIN_SIGNUP_URL ?? null,
+    checkGraceMinutes: env.ACCESS_CHECK_GRACE_MINUTES,
+    linkedAt: partner && ref ? ref.attributedAt.getTime() : null,
   });
 }
 
@@ -227,7 +229,16 @@ async function isWithinSignupGrace(userId: string): Promise<boolean> {
 
 export async function syncManualGrant(userId: string, email: string): Promise<void> {
   const grant = await getActiveGrant(email);
-  if (!grant) return;
+  if (!grant) {
+    // A row still marked as granted with no live grant behind it (the grant was revoked,
+    // possibly while a status check was writing): take the copied "verified" back, so the
+    // evidence is derived again from scratch.
+    await prisma.userAccess.updateMany({
+      where: { userId, source: 'MANUAL_GRANT' },
+      data: { source: null, elefinStatus: 'PENDING', elefinVerifiedAt: null, activityStatus: 'UNKNOWN', activityCheckedAt: null, lastDeniedReason: 'Manual grant revoked' },
+    });
+    return;
+  }
   await prisma.userAccess.upsert({
     where: { userId },
     create: {
@@ -540,7 +551,7 @@ export async function assertPlatformAccess(
   userId: string,
   email: string,
   opts?: { requireActivity?: boolean },
-): Promise<void> {
+): Promise<number | void> {
   if (!env.PLATFORM_ACCESS_ENABLED) {
     // Still honour maintenance when gates are otherwise off.
     const maintenance = await getMaintenanceMode();
@@ -568,6 +579,8 @@ export async function assertPlatformAccess(
     const { AccessInactiveError } = await import('../../http/errors.js');
     throw new AccessInactiveError(`${activityRuleText()}. Trade on Elefin, then recheck.`, status.tradeCount7d);
   }
+  // How long the middleware may remember this pass: a free preview ends on the second.
+  if (status.gate?.state === 'preview' && status.gate.endsInSec != null) return status.gate.endsInSec * 1000;
 }
 
 export async function recheckUserAccess(userId: string): Promise<void> {

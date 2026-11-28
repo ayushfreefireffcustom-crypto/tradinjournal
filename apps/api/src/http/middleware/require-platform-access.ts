@@ -14,7 +14,9 @@ import { env } from '@tradinjournal/config';
 // A page fires several gated requests at once, and each full check is ~8 queries
 // (plus a possible activity recount). Remember a PASS for a minute per user and
 // share in-flight checks; failures are never cached, so someone who just became
-// eligible gets in immediately. Revocations take effect within PASS_TTL_MS.
+// eligible gets in immediately. Revocations made here (grant revoked) clear the user's
+// entry at once; anything else takes effect within PASS_TTL_MS. A pass that rests on a
+// running preview is remembered only until that preview ends.
 const PASS_TTL_MS = 60_000;
 const passes = new Map<string, number>();
 const inflight = new Map<string, Promise<void>>();
@@ -26,8 +28,8 @@ async function checkAccessCached(userId: string, email: string, requireActivity:
   let p = inflight.get(key);
   if (!p) {
     p = assertPlatformAccess(userId, email, { requireActivity })
-      .then(() => {
-        passes.set(key, Date.now() + PASS_TTL_MS);
+      .then((passForMs) => {
+        passes.set(key, Date.now() + Math.max(0, Math.min(PASS_TTL_MS, passForMs ?? PASS_TTL_MS)));
         if (passes.size > 50_000) for (const [k, t] of passes) if (t <= Date.now()) passes.delete(k);
       })
       .finally(() => inflight.delete(key));
@@ -38,6 +40,12 @@ async function checkAccessCached(userId: string, email: string, requireActivity:
 
 /** Test hook. */
 export function clearAccessPassCache(): void { passes.clear(); }
+
+/** Forget a user's remembered pass (their access was just taken away). */
+export function clearAccessPassFor(userId: string): void {
+  passes.delete(`${userId}:a`);
+  passes.delete(`${userId}:n`);
+}
 
 export async function requirePlatformAccess(
   req: Request,
