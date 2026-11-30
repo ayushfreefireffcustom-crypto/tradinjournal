@@ -14,12 +14,16 @@ interface Props {
   onConnected: (account: BrokerAccount) => void;
   /** Broker picked when the form opens (defaults to the first in the list). */
   initialBroker?: string;
+  /** Server picked when the form opens (one of that broker's servers). */
+  initialServer?: string;
+  /** Opened from the access popup: drawn above it. */
+  overGate?: boolean;
 }
 
-export default function ConnectBrokerModal({ onClose, onConnected, initialBroker }: Props) {
+export default function ConnectBrokerModal({ onClose, onConnected, initialBroker, initialServer, overGate }: Props) {
   const first = BROKERS.find(b => b.name === initialBroker) ?? BROKERS[0]!;
   const [brokerName, setBrokerName] = useState<string>(first.name);
-  const [serverSel, setServerSel] = useState<string>(first.servers[0] ?? CUSTOM_SERVER);
+  const [serverSel, setServerSel] = useState<string>(initialServer && first.servers.includes(initialServer) ? initialServer : first.servers[0] ?? CUSTOM_SERVER);
   const [customServer, setCustomServer] = useState('');
   const [mt5Login, setMt5Login] = useState('');
   const [password, setPassword] = useState('');
@@ -67,7 +71,7 @@ export default function ConnectBrokerModal({ onClose, onConnected, initialBroker
 
   return (
     <V6Portal>
-      <div className="x-dialog-scrim" onMouseDown={onClose}>
+      <div className={`x-dialog-scrim${overGate ? ' is-over-gate' : ''}`} onMouseDown={onClose}>
         <div ref={ref} className={`x-dialog ac-dlg ac-dlg--form ${shaking ? 'ac-shake' : ''}`} role="dialog" aria-modal="true" aria-labelledby="cb-t" data-testid="connect-broker-modal" onMouseDown={e => e.stopPropagation()}>
           <div className="ac-dlg-h">
             <div>

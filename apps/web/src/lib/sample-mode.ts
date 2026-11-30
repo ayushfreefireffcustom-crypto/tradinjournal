@@ -34,6 +34,8 @@ function install(): void {
     const u = new URL(raw, window.location.href);
     if ((u.origin !== apiOrigin && u.origin !== window.location.origin) || !ACCOUNT_DATA.test(u.pathname)) return go(input, init);
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    // Connecting their first broker (e.g. an Elefin demo account from the access popup) is real.
+    if (method === 'POST' && /^\/api\/accounts\/?$/.test(u.pathname)) return go(input, init);
     // Sparkline paths are computed by a POST that only reads.
     const readOnlyPost = method === 'POST' && /^\/api\/insights\/tradelog\/paths$/.test(u.pathname);
     if (method !== 'GET' && !readOnlyPost) {

@@ -257,6 +257,12 @@ const envSchema = z.object({
     .string()
     .default('false')
     .transform(v => v.toLowerCase() === 'true' || v === '1'),
+  // Anyone with an Elefin demo (practice) MT5 account connected gets full access, without
+  // the partner/IB, Elefin or activity checks. On by default; "false" turns it off.
+  ACCESS_ELEFIN_DEMO_PASS: z
+    .string()
+    .default('true')
+    .transform(v => v.toLowerCase() === 'true' || v === '1'),
   ACCESS_PREVIEW_MINUTES: z.coerce.number().int().min(1).max(1440).default(3),
   // How long a trader who signed up through a partner is let in while Elefin hasn't
   // answered about them yet, counted from their first visit. After it they're locked

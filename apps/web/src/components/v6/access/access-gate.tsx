@@ -18,6 +18,8 @@ import { ArrowUpRight, Check, Handshake, Hourglass, LockSimple, LockSimpleOpen, 
 import { accessApi, type AccessGate as Gate, type AccessStatusDto } from '@/lib/access-api';
 import { ibApi } from '@/lib/ib-api';
 import LogoMark from '@/components/logo-mark';
+import ConnectBrokerModal from '@/components/connect-broker-modal';
+import { isSampleMode } from '@/lib/sample-mode';
 import { ElefinMark } from '@/components/v6/brand/elefin-mark';
 import '@/styles/v6/gate.css';
 
@@ -38,7 +40,7 @@ function Ring({ kind, frac = 1, state }: { kind: RingKind; frac?: number; state:
     </span>
   );
 }
-type Done = { via: 'elefin' | 'code' | 'background'; status: AccessStatusDto | null };
+type Done = { via: 'elefin' | 'code' | 'demo' | 'background'; status: AccessStatusDto | null };
 type Note = { tone: 'mut' | 'bad' | 'ok'; text: ReactNode } | null;
 
 export interface AccessGateProps {
@@ -90,6 +92,7 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
   const [note, setNote] = useState<Note>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [codeOpen, setCodeOpen] = useState(false);
+  const [demoOpen, setDemoOpen] = useState(false);
   const alive = useRef(true);
   const primary = useRef<HTMLElement | null>(null);
   const now = useNow(mode === 'preview' || !!gate.checkedAt, mode === 'preview' ? 1000 : 30_000);
@@ -138,8 +141,19 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
     else setNote({ tone: 'mut', text: 'Linked. Elefin hasn’t confirmed you under us yet, so the app stays locked until it does.' });
   }
 
+  // An Elefin demo (practice) account lets them in on its own: no partner or IB check.
+  async function demoConnected() {
+    setDemoOpen(false);
+    const s = await onRefresh();
+    if (!alive.current) return;
+    if (s && isIn(s)) { setDone({ via: 'demo', status: s }); setNote(null); setCodeOpen(false); }
+    else setNote({ tone: 'mut', text: 'Demo account connected. Access can take a moment to open; try Check again.' });
+  }
+
   function finish() {
     if (finished?.status) onAccept(finished.status);
+    // A page showing sample data reloads on the account they just connected.
+    if (finished?.via === 'demo' && isSampleMode()) { window.location.reload(); return; }
     onClose();
   }
 
@@ -148,7 +162,7 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
   const badge = finished ? <ShieldCheck size={14} weight="fill" /> : mode === 'preview' ? <Hourglass size={13} weight="fill" /> : tone === 'warn' ? <ShieldWarning size={14} weight="fill" /> : <LockSimple size={13} weight="fill" />;
   const total = Math.max(1, gate.previewMinutes) * 60_000;
   const elefin: Pick<Row, 'value' | 'state' | 'ring'> = finished
-    ? finished.via === 'code' ? { value: 'Checking', state: 'now', ring: 'spin' } : { value: 'Confirmed', state: 'done', ring: 'full' }
+    ? finished.via === 'code' ? { value: 'Checking', state: 'now', ring: 'spin' } : finished.via === 'demo' ? { value: 'Demo account', state: 'done', ring: 'full' } : { value: 'Confirmed', state: 'done', ring: 'full' }
     : busy ? { value: 'Checking…', state: 'now', ring: 'spin' }
       : reason === 'on_hold' ? { value: 'On hold', state: 'bad', ring: 'full' }
         : reason === 'not_under_ib' ? { value: 'Not under us', state: 'bad', ring: 'full' }
@@ -178,6 +192,8 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
   const lede = finished
     ? finished.via === 'code'
       ? <>You’re linked to {partner?.name ?? 'your partner'}. Elefin confirms in the background; keep going.</>
+      : finished.via === 'demo'
+        ? <>Your Elefin demo account is connected. Everything is unlocked, free.</>
       : <>Elefin lists you under TRADElogs. Everything is unlocked, free.</>
     : reason === 'not_registered'
       ? <>TRADElogs is free for traders under our IB at Elefin. Open your account through our link and it unlocks.</>
@@ -241,16 +257,18 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
           <p className={`ag-line t-${line.tone}`} role="status" aria-live="polite">{line.text}</p>
           <div className={`ag-acts${Array.isArray(acts) ? '' : ' one'}`}>{acts}</div>
 
-          {!finished && (canCode || outInFoot) && (
+          {!finished && (
             <div className="ag-foot">
               {canCode && (codeOpen
                 ? <CodeForm onJoined={() => void joined()} onCancel={() => setCodeOpen(false)} />
                 : <button type="button" onClick={() => setCodeOpen(true)} data-testid="gate-code">Have a partner code?</button>)}
+              {!codeOpen && <button type="button" onClick={() => setDemoOpen(true)} data-testid="gate-demo">Use an Elefin demo account</button>}
               {outInFoot && !codeOpen && <button type="button" onClick={onSignOut} data-testid="gate-signout">Sign out</button>}
             </div>
           )}
         </div>
       </div>
+      {demoOpen && <ConnectBrokerModal initialBroker="Elefin" initialServer="Elefin-Demo" overGate onClose={() => setDemoOpen(false)} onConnected={() => void demoConnected()} />}
     </div>
   );
 }

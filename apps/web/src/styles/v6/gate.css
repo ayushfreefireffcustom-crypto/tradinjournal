@@ -190,3 +190,6 @@ html[data-theme=light] .v6 .ag-x { background: rgba(0, 0, 0, .05); }
   .v6 .ag-scrim, .v6 .ag-dlg, .v6.ag-pill, .v6 .ag-av, .v6 .ag-badge, .v6 .ag-row { animation: none; }
   .v6 .ag-ring.is-spin .ag-ring-svg { animation-duration: 3s; }
 }
+
+/* The connect form opened from the popup (Elefin demo account) sits above it. */
+.v6 .x-dialog-scrim.is-over-gate { z-index: 1100; }

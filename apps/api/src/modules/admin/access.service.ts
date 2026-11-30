@@ -14,7 +14,7 @@ import { getElefinProvider } from './elefin.provider.js';
 import { getMaintenanceMode } from './settings.service.js';
 import { findAccountsByUser } from '../accounts/accounts.repository.js';
 import { fetchTrades } from '../trades/trades.service.js';
-import { isElefinLiveServer, isElefinServer } from '../../lib/broker-policy.js';
+import { isDemoServer, isElefinLiveServer, isElefinServer } from '../../lib/broker-policy.js';
 import { decideSoftGate } from './soft-gate.js';
 export { isElefinServer };
 
@@ -140,6 +140,17 @@ async function referralPass(userId: string): Promise<boolean> {
   if (!env.ACCESS_REFERRAL_OPEN || !env.PARTNER_PROGRAM_ENABLED || softGateOn()) return false;
   const ref = await prisma.referral.findUnique({ where: { userId }, select: { partner: { select: { status: true } } } });
   return ref?.partner.status === 'ACTIVE';
+}
+
+/**
+ * ACCESS_ELEFIN_DEMO_PASS: an Elefin demo (practice) MT5 account is connected, so they're
+ * let in like a manual grant — no partner/IB, Elefin or activity checks. Demo accounts
+ * still never count as Elefin proof or trading activity anywhere else.
+ */
+async function elefinDemoPass(userId: string): Promise<boolean> {
+  if (!env.ACCESS_ELEFIN_DEMO_PASS) return false;
+  const accounts = await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true } });
+  return accounts.some(a => isElefinServer(a.server) && isDemoServer(a.server));
 }
 
 /** The soft gate runs in partner mode only (it needs partners and Elefin's answers). */
@@ -285,7 +296,7 @@ export async function getAccessStatus(userId: string, email: string): Promise<Ac
   await syncManualGrant(userId, email);
   let row = await ensureUserAccess(userId);
   if (brokerMode()) row = await syncElefinFromAccounts(row);
-  const grant = !!(await getActiveGrant(email)) || (await referralPass(userId));
+  const grant = !!(await getActiveGrant(email)) || (await referralPass(userId)) || (await elefinDemoPass(userId));
 
   // Trade activity, when the rule is on, is worked out here (cached), so this status,
   // the web gate and the API middleware all agree. A saved INACTIVE from earlier must
@@ -476,7 +487,7 @@ async function countMt5Closed(userId: string, cutoff: number): Promise<number> {
 
 export async function checkActivity(userId: string, email: string, force = false): Promise<ActivityCheckResult> {
   const grant = await getActiveGrant(email);
-  if (grant || isAdmin(email) || (await referralPass(userId))) {
+  if (grant || isAdmin(email) || (await referralPass(userId)) || (await elefinDemoPass(userId))) {
     return {
       active: true,
       tradeCount7d: env.ACCESS_MIN_TRADES_7D,

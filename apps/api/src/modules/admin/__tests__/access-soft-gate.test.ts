@@ -11,6 +11,7 @@ const env = {
   PARTNER_PROGRAM_ENABLED: true,
   ACCESS_REFERRAL_OPEN: true,
   ACCESS_SOFT_GATE: true,
+  ACCESS_ELEFIN_DEMO_PASS: true,
   ACCESS_PREVIEW_MINUTES: 3,
   ACCESS_CHECK_GRACE_MINUTES: 60,
   ACCESS_ELEFIN_SIGNUP_URL: 'https://example.test/join' as string | undefined,
@@ -27,6 +28,7 @@ let referrals: Record<string, string> = {};
 let partnerStatus: Record<string, string> = {};
 let partnerOf: Record<string, string> = {};
 let linkedAt: Record<string, Date> = {};
+let servers: Record<string, string[]> = {};
 let verifs: { userId: string; partnerId: string; broker: string; status: string; signal?: string | null; checkedAt?: Date | null }[] = [];
 const queueElefinLookup = vi.fn();
 const lookupTrader = vi.fn(async () => 'skipped');
@@ -68,7 +70,7 @@ vi.mock('@tradinjournal/db', () => ({
           && (where.partnerId === undefined || v.partnerId === where.partnerId)
           && (!where.partner || partnerStatus[v.partnerId] === where.partner.status)) ?? null),
     },
-    brokerAccount: { findMany: vi.fn(async () => []) },
+    brokerAccount: { findMany: vi.fn(async ({ where }: { where: { userId: string } }) => (servers[where.userId] ?? []).map(server => ({ server }))) },
     user: { findUnique: vi.fn(async () => ({ createdAt: new Date(Date.now() - 1000), email: 'x@test.com' })) },
     $queryRaw: vi.fn(async () => [{ last: null }]),
     partner: { findUnique: vi.fn(async ({ where }: { where: { userId: string } }) => (partnerOf[where.userId] ? { status: partnerOf[where.userId] } : null)) },
@@ -86,7 +88,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('soft gate', () => {
   beforeEach(() => {
-    rows.clear(); grants = []; referrals = {}; linkedAt = {}; partnerStatus = { p1: 'ACTIVE', pz: 'SUSPENDED' }; partnerOf = {}; verifs = [];
+    rows.clear(); grants = []; referrals = {}; linkedAt = {}; partnerStatus = { p1: 'ACTIVE', pz: 'SUSPENDED' }; partnerOf = {}; verifs = []; servers = {}; env.ACCESS_ELEFIN_DEMO_PASS = true;
     env.ACCESS_SOFT_GATE = true; env.ELEFIN_VERIFY_MODE = 'partner'; env.ACCESS_ELEFIN_SIGNUP_URL = 'https://example.test/join';
     queueElefinLookup.mockClear();
   });
@@ -197,5 +199,26 @@ describe('soft gate', () => {
     referrals = { u10: 'p1' };
     expect(await get('u10')).toMatchObject({ status: 'FULL_ACCESS', gate: null });
     expect(await get('u11')).toMatchObject({ status: 'ELEFIN_REQUIRED', gate: null });
+  });
+
+  it('an Elefin demo account connected: in, no partner or Elefin check, even after the preview', async () => {
+    rows.set('d1', { ...blank('d1'), previewStartedAt: new Date(Date.now() - 4 * 60_000) });
+    servers = { d1: ['Elefin-Demo'] };
+    const s = await get('d1');
+    expect(s.status).toBe('FULL_ACCESS');
+    expect(s.gate).toBeFalsy();
+    await expect(svc.assertPlatformAccess('d1', 'd1@test.com')).resolves.toBeUndefined();
+    // Not a partner and Elefin said no: still in.
+    referrals = { d1: 'p1' }; verifs = [{ userId: 'd1', partnerId: 'p1', broker: 'elefin', status: 'NOT_FOUND', signal: 'elefin-none' }];
+    expect((await get('d1')).status).toBe('FULL_ACCESS');
+  });
+
+  it('a demo at another broker doesn’t count, and the switch turns the demo pass off', async () => {
+    rows.set('d2', { ...blank('d2'), previewStartedAt: new Date(Date.now() - 4 * 60_000) });
+    servers = { d2: ['XMGlobal-MT5 Demo'] };
+    expect((await get('d2')).status).toBe('ELEFIN_REQUIRED');
+    servers = { d2: ['Elefin-Demo'] };
+    env.ACCESS_ELEFIN_DEMO_PASS = false;
+    expect((await get('d2')).status).toBe('ELEFIN_REQUIRED');
   });
 });
