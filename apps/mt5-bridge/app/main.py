@@ -342,6 +342,11 @@ def _connect(login: int, password: str, server: str) -> None:
     raise HTTPException(status_code=status, detail=detail)
 
 
+def _trade_mode(mode_int) -> str | None:
+    """MT5 ACCOUNT_TRADE_MODE: 0 demo, 1 contest, 2 real. None when the terminal doesn't say."""
+    return {0: "DEMO", 1: "CONTEST", 2: "REAL"}.get(mode_int) if isinstance(mode_int, int) else None
+
+
 def _margin_mode(mode_int: int) -> str:
     return "HEDGING" if mode_int == 2 else "NETTING"
 
@@ -405,6 +410,7 @@ def verify(req: VerifyRequest) -> VerifyResponse:
             currency=info.currency,
             balance=str(info.balance),
             margin_mode=_margin_mode(info.margin_mode),
+            trade_mode=_trade_mode(getattr(info, "trade_mode", None)),
         )
 
 

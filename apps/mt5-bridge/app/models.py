@@ -24,6 +24,7 @@ class VerifyResponse(BaseModel):
     currency: str
     balance: str        # Decimal string — never float
     margin_mode: str    # "NETTING" | "HEDGING"
+    trade_mode: str | None = None  # "DEMO" | "CONTEST" | "REAL" (MT5 account_info().trade_mode)
 
 
 # ─── /diagnose ───────────────────────────────────────────────────────────────

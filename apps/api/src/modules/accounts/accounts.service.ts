@@ -15,7 +15,7 @@ import { assertWithinLimit } from '../../lib/plans.js';
 import { registerSecret } from '@tradinjournal/logger';
 import { env } from '@tradinjournal/config';
 import { onAccountsChanged } from '../partners/ib/cycle.js';
-import { assertAccountUsable, ElefinOnlyError, isElefinServer, elefinOnlyFor, splitUsable } from '../../lib/broker-policy.js';
+import { assertAccountUsable, ElefinOnlyError, isElefinServer, elefinOnlyFor, splitUsable, demoFromVerify } from '../../lib/broker-policy.js';
 
 
 // Prettify a broker name from an MT5 server string, e.g.
@@ -63,6 +63,7 @@ export async function connectAccount(userId: string, input: ConnectAccountInput)
     password: input.password,
     baseCurrency: info.currency,
     marginMode: info.marginMode === 'HEDGING' ? 'HEDGING' : 'NETTING',
+    isDemo: demoFromVerify(info),
   });
   // Start importing history now so the first dashboard visit finds it ready.
   void syncQueue().request(account.id, 'high');
@@ -104,6 +105,7 @@ export async function updateAccountCredentials(
     password,
     baseCurrency: info.currency,
     marginMode: info.marginMode === 'HEDGING' ? 'HEDGING' : 'NETTING',
+    isDemo: demoFromVerify(info),
   });
   if (!updated) throw new NotFoundError('Broker account not found');
   void syncQueue().request(updated.id, 'high');

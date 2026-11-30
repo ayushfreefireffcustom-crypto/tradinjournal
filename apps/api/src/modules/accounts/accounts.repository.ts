@@ -32,6 +32,8 @@ export async function upsertAccount(data: {
   password: string;
   baseCurrency: string;
   marginMode: MarginMode;
+  /** Set when the bridge said whether it's a demo; left alone when it didn't. */
+  isDemo?: boolean;
 }): Promise<BrokerAccount> {
   const password = encryptSecret(data.password);
   return prisma.brokerAccount.upsert({
@@ -46,6 +48,7 @@ export async function upsertAccount(data: {
       lastSyncError: null, syncRetryAt: null,
       baseCurrency: data.baseCurrency,
       marginMode: data.marginMode,
+      ...(data.isDemo !== undefined ? { isDemo: data.isDemo } : {}),
       status: 'ACTIVE',
       updatedAt: new Date(),
     },
@@ -58,7 +61,7 @@ export async function upsertAccount(data: {
 export async function updateAccountCredentials(
   id: string,
   userId: string,
-  data: { password: string; baseCurrency: string; marginMode: MarginMode },
+  data: { password: string; baseCurrency: string; marginMode: MarginMode; isDemo?: boolean },
 ): Promise<BrokerAccount | null> {
   const result = await prisma.brokerAccount.updateMany({
     where: { id, userId },

@@ -268,7 +268,7 @@ export default function AccessGate({ gate, email, mode, deadline, unlocked, onAc
           )}
         </div>
       </div>
-      {demoOpen && <ConnectBrokerModal initialBroker="Elefin" initialServer="Elefin-Demo" overGate onClose={() => setDemoOpen(false)} onConnected={() => void demoConnected()} />}
+      {demoOpen && <ConnectBrokerModal initialBroker="Elefin" overGate onClose={() => setDemoOpen(false)} onConnected={() => void demoConnected()} />}
     </div>
   );
 }

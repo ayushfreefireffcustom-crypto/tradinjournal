@@ -14,7 +14,7 @@ import { getElefinProvider } from './elefin.provider.js';
 import { getMaintenanceMode } from './settings.service.js';
 import { findAccountsByUser } from '../accounts/accounts.repository.js';
 import { fetchTrades } from '../trades/trades.service.js';
-import { isDemoServer, isElefinLiveServer, isElefinServer } from '../../lib/broker-policy.js';
+import { isElefinDemoAccount, isElefinLiveAccount, isElefinServer } from '../../lib/broker-policy.js';
 import { decideSoftGate } from './soft-gate.js';
 export { isElefinServer };
 
@@ -96,7 +96,7 @@ async function activePartner(userId: string): Promise<boolean> {
 }
 
 const hasElefinMt5 = async (userId: string) =>
-  (await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true } })).some(a => isElefinLiveServer(a.server));
+  (await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true, isDemo: true } })).some(a => isElefinLiveAccount(a));
 
 /** Is there proof right now, under the current mode? */
 async function elefinEvidence(userId: string): Promise<boolean> {
@@ -149,8 +149,8 @@ async function referralPass(userId: string): Promise<boolean> {
  */
 async function elefinDemoPass(userId: string): Promise<boolean> {
   if (!env.ACCESS_ELEFIN_DEMO_PASS) return false;
-  const accounts = await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true } });
-  return accounts.some(a => isElefinServer(a.server) && isDemoServer(a.server));
+  const accounts = await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true, isDemo: true } });
+  return accounts.some(a => isElefinDemoAccount(a));
 }
 
 /** The soft gate runs in partner mode only (it needs partners and Elefin's answers). */
@@ -464,7 +464,7 @@ async function countElefinTrades7d(userId: string): Promise<number> {
 async function countMt5Closed(userId: string, cutoff: number): Promise<number> {
   const accounts = await findAccountsByUser(userId);
   // Demo trades don't count: the rule is about trading for real at Elefin.
-  const elefinAccounts = accounts.filter(a => isElefinLiveServer(a.server));
+  const elefinAccounts = accounts.filter(a => isElefinLiveAccount(a));
   if (!elefinAccounts.length) return 0;
   let count = 0;
 

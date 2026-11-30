@@ -28,6 +28,27 @@ export function isElefinLiveServer(server: string): boolean {
   return isElefinServer(server) && !isDemoServer(server);
 }
 
+/** A demo account: MT5 says so (Elefin keeps demos on Elefin-Trade), or its server is a demo one. */
+export function isDemoAccount(a: { server: string; isDemo?: boolean | null }): boolean {
+  return !!a.isDemo || isDemoServer(a.server);
+}
+
+/** An Elefin demo (practice) account. */
+export function isElefinDemoAccount(a: { server: string; isDemo?: boolean | null }): boolean {
+  return isElefinServer(a.server) && isDemoAccount(a);
+}
+
+/** An Elefin account with real money. */
+export function isElefinLiveAccount(a: { server: string; isDemo?: boolean | null }): boolean {
+  return isElefinServer(a.server) && !isDemoAccount(a);
+}
+
+/** What to store after a verify: the bridge's answer, else the server name; undefined = keep. */
+export function demoFromVerify(info: { server: string; tradeMode?: string | null }): boolean | undefined {
+  if (info.tradeMode) return info.tradeMode !== 'REAL';
+  return isDemoServer(info.server) ? true : undefined;
+}
+
 export class ElefinOnlyError extends AppError {
   constructor(message = 'Only Elefin MT5 accounts can be used on TRADElogs. Connect the account you opened with Elefin.') {
     super(403, 'ELEFIN_ACCOUNTS_ONLY', message);

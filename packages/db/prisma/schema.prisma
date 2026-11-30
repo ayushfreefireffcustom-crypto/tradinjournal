@@ -190,6 +190,9 @@ model BrokerAccount {
   password        String?
   baseCurrency    String        @default("USD")
   marginMode      MarginMode
+  /// A demo (practice) account, as MT5 reports it (or a server named "...demo...").
+  /// Journaled like any other, but never proof of trading at a broker.
+  isDemo          Boolean       @default(false)
   status          AccountStatus @default(ACTIVE)
   lastSyncAt      DateTime?
   /// Why the last sync failed (cleared on success / new credentials).

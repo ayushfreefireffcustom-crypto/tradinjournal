@@ -55,7 +55,7 @@ createServer((req, res) => {
     if (body.password !== SECRET_PASSWORD) return json(res, 401, { detail: 'Authorization failed (-6)' });
     if (req.url === '/verify') {
       calls.verify++;
-      return json(res, 200, { login: body.login, name: 'Fake Trader', server: body.server, currency: 'USD', balance: '10000.00', margin_mode: 'HEDGING' });
+      return json(res, 200, { login: body.login, name: 'Fake Trader', server: body.server, currency: 'USD', balance: '10000.00', margin_mode: 'HEDGING', trade_mode: String(body.login).startsWith('200') ? 'DEMO' : 'REAL' });
     }
     if (req.url === '/deals') {
       calls.deals++;

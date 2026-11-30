@@ -17,6 +17,8 @@ interface BridgeVerifyResponse {
   currency: string;
   balance: string;
   margin_mode: string;
+  /** Newer bridges only: MT5's account trade mode. */
+  trade_mode?: string | null;
 }
 
 interface BridgeDeal {
@@ -172,6 +174,7 @@ export async function verifyAccount(creds: BridgeCreds): Promise<VerifyResult> {
     currency: data.currency,
     balance: data.balance,
     marginMode: data.margin_mode === 'HEDGING' ? 'HEDGING' : 'NETTING',
+    tradeMode: data.trade_mode === 'DEMO' || data.trade_mode === 'CONTEST' || data.trade_mode === 'REAL' ? data.trade_mode : null,
   };
 }
 

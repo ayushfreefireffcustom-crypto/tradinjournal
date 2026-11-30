@@ -28,7 +28,7 @@ let referrals: Record<string, string> = {};
 let partnerStatus: Record<string, string> = {};
 let partnerOf: Record<string, string> = {};
 let linkedAt: Record<string, Date> = {};
-let servers: Record<string, string[]> = {};
+let servers: Record<string, ({ server: string; isDemo?: boolean } | string)[]> = {};
 let verifs: { userId: string; partnerId: string; broker: string; status: string; signal?: string | null; checkedAt?: Date | null }[] = [];
 const queueElefinLookup = vi.fn();
 const lookupTrader = vi.fn(async () => 'skipped');
@@ -70,7 +70,7 @@ vi.mock('@tradinjournal/db', () => ({
           && (where.partnerId === undefined || v.partnerId === where.partnerId)
           && (!where.partner || partnerStatus[v.partnerId] === where.partner.status)) ?? null),
     },
-    brokerAccount: { findMany: vi.fn(async ({ where }: { where: { userId: string } }) => (servers[where.userId] ?? []).map(server => ({ server }))) },
+    brokerAccount: { findMany: vi.fn(async ({ where }: { where: { userId: string } }) => (servers[where.userId] ?? []).map(a => (typeof a === 'string' ? { server: a, isDemo: false } : { isDemo: false, ...a }))) },
     user: { findUnique: vi.fn(async () => ({ createdAt: new Date(Date.now() - 1000), email: 'x@test.com' })) },
     $queryRaw: vi.fn(async () => [{ last: null }]),
     partner: { findUnique: vi.fn(async ({ where }: { where: { userId: string } }) => (partnerOf[where.userId] ? { status: partnerOf[where.userId] } : null)) },
@@ -213,9 +213,17 @@ describe('soft gate', () => {
     expect((await get('d1')).status).toBe('FULL_ACCESS');
   });
 
+  it('Elefin keeps demos on Elefin-Trade: MT5 saying demo is what counts', async () => {
+    rows.set('d3', { ...blank('d3'), previewStartedAt: new Date(Date.now() - 4 * 60_000) });
+    servers = { d3: [{ server: 'Elefin-Trade', isDemo: false }] };
+    expect((await get('d3')).status).toBe('ELEFIN_REQUIRED');
+    servers = { d3: [{ server: 'Elefin-Trade', isDemo: true }] };
+    expect((await get('d3')).status).toBe('FULL_ACCESS');
+  });
+
   it('a demo at another broker doesn’t count, and the switch turns the demo pass off', async () => {
     rows.set('d2', { ...blank('d2'), previewStartedAt: new Date(Date.now() - 4 * 60_000) });
-    servers = { d2: ['XMGlobal-MT5 Demo'] };
+    servers = { d2: ['XMGlobal-MT5 Demo', { server: 'XMGlobal-MT5 10', isDemo: true }] };
     expect((await get('d2')).status).toBe('ELEFIN_REQUIRED');
     servers = { d2: ['Elefin-Demo'] };
     env.ACCESS_ELEFIN_DEMO_PASS = false;

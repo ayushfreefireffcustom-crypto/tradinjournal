@@ -11,4 +11,6 @@ export interface VerifyResult {
   currency: string;
   balance: string;
   marginMode: MarginMode;
+  /** MT5's account trade mode (newer bridges only): DEMO, CONTEST or REAL. */
+  tradeMode?: 'DEMO' | 'CONTEST' | 'REAL' | null;
 }
