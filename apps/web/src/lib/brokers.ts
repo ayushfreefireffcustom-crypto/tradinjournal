@@ -12,7 +12,8 @@ export interface BrokerDef {
 export const BROKERS: BrokerDef[] = [
   {
     name: 'Elefin',
-    servers: ['Elefin-Trade'],
+    // Live first; Elefin-Demo for practice accounts (journal only, not proof of trading).
+    servers: ['Elefin-Trade', 'Elefin-Demo'],
   },
   {
     name: 'XM Global',

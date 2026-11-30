@@ -17,6 +17,17 @@ export function isElefinServer(server: string): boolean {
   return /^elefin/i.test(server.trim());
 }
 
+/** A demo (practice) server: Elefin-Demo and the like. Connectable and journaled, but not
+ *  real trading, so it's never proof of being an Elefin client or of trading activity. */
+export function isDemoServer(server: string): boolean {
+  return /demo/i.test(server);
+}
+
+/** An Elefin account with real money: an Elefin server that isn't a demo one. */
+export function isElefinLiveServer(server: string): boolean {
+  return isElefinServer(server) && !isDemoServer(server);
+}
+
 export class ElefinOnlyError extends AppError {
   constructor(message = 'Only Elefin MT5 accounts can be used on TRADElogs. Connect the account you opened with Elefin.') {
     super(403, 'ELEFIN_ACCOUNTS_ONLY', message);

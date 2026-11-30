@@ -14,7 +14,7 @@ import { getElefinProvider } from './elefin.provider.js';
 import { getMaintenanceMode } from './settings.service.js';
 import { findAccountsByUser } from '../accounts/accounts.repository.js';
 import { fetchTrades } from '../trades/trades.service.js';
-import { isElefinServer } from '../../lib/broker-policy.js';
+import { isElefinLiveServer, isElefinServer } from '../../lib/broker-policy.js';
 import { decideSoftGate } from './soft-gate.js';
 export { isElefinServer };
 
@@ -96,7 +96,7 @@ async function activePartner(userId: string): Promise<boolean> {
 }
 
 const hasElefinMt5 = async (userId: string) =>
-  (await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true } })).some(a => isElefinServer(a.server));
+  (await prisma.brokerAccount.findMany({ where: { userId }, select: { server: true } })).some(a => isElefinLiveServer(a.server));
 
 /** Is there proof right now, under the current mode? */
 async function elefinEvidence(userId: string): Promise<boolean> {
@@ -452,7 +452,8 @@ async function countElefinTrades7d(userId: string): Promise<number> {
 
 async function countMt5Closed(userId: string, cutoff: number): Promise<number> {
   const accounts = await findAccountsByUser(userId);
-  const elefinAccounts = accounts.filter(a => isElefinServer(a.server));
+  // Demo trades don't count: the rule is about trading for real at Elefin.
+  const elefinAccounts = accounts.filter(a => isElefinLiveServer(a.server));
   if (!elefinAccounts.length) return 0;
   let count = 0;
 
